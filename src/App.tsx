@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { EduProvider, useEdu } from './context/EduContext';
 import { Header } from './components/Header';
 import { HomeHero } from './components/HomeHero';
@@ -44,8 +44,23 @@ function AppContent() {
   // Open Auth with specific grade selected
   const handleSelectGradeFromHero = (gradeId: GradeId) => {
     playClickSound();
+    // نقطة رجوع للرئيسية؛ صفحات GradePortal تضيف خطواتها فوقها.
+    window.history.pushState({ appRoute: 'guest' }, '');
     setGuestGradeId(gradeId);
   };
+
+  // زر الرجوع في أندرويد والمتصفح يرجع من تصفح الزائر للرئيسية
+  // بعد استهلاك خطوات الرجوع الداخلية الموجودة داخل GradePortal.
+  useEffect(() => {
+    const handleBrowserBack = (event: PopStateEvent) => {
+      if (event.state?.appRoute === 'guest' && guestGradeId) {
+        setGuestGradeId(null);
+      }
+    };
+
+    window.addEventListener('popstate', handleBrowserBack);
+    return () => window.removeEventListener('popstate', handleBrowserBack);
+  }, [guestGradeId]);
 
   // Launch quiz
   const handleStartQuiz = (subject: Subject, quizQuestions: Question[]) => {
@@ -75,7 +90,7 @@ function AppContent() {
       />
 
       {/* Main Body */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <main className="flex-1 w-full max-w-none mx-0 px-0 sm:px-3 lg:px-5 py-3 sm:py-5">
         {isAdmin && adminInspectingGradeId ? (
           /* دخول الأدمن المباشر لأي صف مع حرية التعديل مثل المنتدى */
           <GradePortal
@@ -123,7 +138,7 @@ function AppContent() {
 
       {/* Footer (تم حذف زر تحميل المشروع بالكامل) */}
       <footer className="bg-white border-t border-slate-200 mt-12 py-8">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 font-medium">
+        <div className="w-full max-w-none mx-0 px-3 sm:px-5 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 font-medium">
           <div className="flex items-center gap-2">
             <span className="font-bold text-slate-900 text-sm">منصة المتفوق التعليمية</span>
             <span>•</span>

@@ -49,3 +49,9 @@ body {
   animation: voice-pulse 1s infinite ease-in-out;
 }
 
+
+/* منصة المتفوق: تباين أوضح وواجهة أكثر حيوية */
+:root { color-scheme: light; }
+body { background: #eef4f1; color: #102a25; }
+button, input, select, textarea { font-family: 'Tajawal', 'Cairo', sans-serif; }
+input:focus, select:focus, textarea:focus { outline: 2px solid #0f766e; outline-offset: 1px; }

@@ -1,8 +1,8 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useEdu } from '../context/EduContext';
 import { db } from '../firebase';
 import { collection, onSnapshot } from 'firebase/firestore';
-import { Subject, Question } from '../types/index';
+import { GradeId, Subject, Question } from '../types/index';
 import { GRADES_DATA } from '../data/initialData';
 import { getIraqiGradeName } from '../utils/edu-logic';
 import { QuestionCard } from './QuestionCard';
@@ -789,11 +789,9 @@ interface GradePortalProps {
   onStartQuiz: (subject: Subject, questions: Question[]) => void;
   onOpenSearch: () => void;
   onOpenUpgradeModal: () => void;
-
   adminInspectingGradeId?: GradeId | null;
   onBackToAdmin?: () => void;
   onChangeAdminGrade?: (gradeId: GradeId) => void;
-
   guestGradeId?: GradeId | null;
   onGuestBack?: () => void;
 }
@@ -1143,12 +1141,23 @@ export const GradePortal: React.FC<GradePortalProps> = ({
   adminInspectingGradeId,
   onBackToAdmin,
   onChangeAdminGrade,
+  guestGradeId,
+  onGuestBack,
 }) => {
   const { currentStudent, isAdmin, subjects, questions, updateQuestion, deleteQuestion, logout } = useEdu();
 
-  const effectiveGradeId: GradeId = adminInspectingGradeId || currentStudent?.gradeId || 'grade-1';
+  const effectiveGradeId: GradeId =
+    adminInspectingGradeId ||
+    guestGradeId ||
+    currentStudent?.gradeId ||
+    'grade-1';
 
-  if (!currentStudent && !adminInspectingGradeId && !isAdmin) return null;
+  if (
+    !currentStudent &&
+    !adminInspectingGradeId &&
+    !guestGradeId &&
+    !isAdmin
+  ) return null;
 
   // دعم التصفح والتنقل بين كافة المراحل الدراسية مباشرة
   const [activeGradeId, setActiveGradeId] = useState<GradeId>(effectiveGradeId);
@@ -1170,7 +1179,7 @@ export const GradePortal: React.FC<GradePortalProps> = ({
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>(
     gradeSubjects[0]?.id || ''
   );
-  const [activeTab, setActiveTab] = useState<'qa' | 'exams' | 'curriculum'>('qa');
+  const [activeTab, setActiveTab] = useState<'qa' | 'exams' | 'curriculum'>(guestGradeId && !currentStudent ? 'curriculum' : 'qa');
 
 
   // شروحات وفيديوهات المناهج المتزامنة سحابياً عبر Firebase عبر كافة الهواتف والحواسيب
@@ -1483,6 +1492,26 @@ export const GradePortal: React.FC<GradePortalProps> = ({
 
   return (
         <div className="space-y-6 sm:space-y-8 animate-in fade-in duration-300 w-full max-w-full overflow-hidden">
+      {guestGradeId && !currentStudent && !isAdmin && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3">
+          <div>
+            <p className="font-black text-emerald-900">وضع تصفح الزائر</p>
+            <p className="text-xs font-medium text-emerald-800">يمكنك مشاهدة المواد والدروس والمحتوى التعليمي بدون إنشاء حساب</p>
+          </div>
+          {onGuestBack && (
+            <button
+              type="button"
+              onClick={() => {
+                playClickSound();
+                onGuestBack();
+              }}
+              className="rounded-xl bg-emerald-700 px-4 py-2 text-xs font-black text-white hover:bg-emerald-800"
+            >
+              العودة للرئيسية
+            </button>
+          )}
+        </div>
+      )}
       {/* شريط المشرف العام للتحكم المباشر بالمنهج كمنتدى */}
       {(isAdmin || adminInspectingGradeId) && (
         <div className="bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 text-slate-950 p-4 rounded-3xl shadow-lg border-2 border-amber-300 flex flex-wrap items-center justify-between gap-3">
@@ -1664,16 +1693,18 @@ export const GradePortal: React.FC<GradePortalProps> = ({
 
 
             {/* زر بدء الاختبار الشامل المطول */}
-            <button
-              onClick={() => {
-                playClickSound();
-                onStartQuiz(selectedSubject, currentSubjectQuestions);
-              }}
-              className="flex items-center justify-center gap-2 px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 text-white font-extrabold text-xs sm:text-sm shadow-md shadow-emerald-600/25 transition-all transform hover:-translate-y-0.5 cursor-pointer shrink-0"
-            >
-              <Trophy className="w-5 h-5 text-amber-300" />
-              <span>بدء الامتحان الشامل المطول 🎯</span>
-            </button>
+            {(currentStudent || isAdmin) && (
+              <button
+                onClick={() => {
+                  playClickSound();
+                  onStartQuiz(selectedSubject, currentSubjectQuestions);
+                }}
+                className="flex items-center justify-center gap-2 px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 text-white font-extrabold text-xs sm:text-sm shadow-md shadow-emerald-600/25 transition-all transform hover:-translate-y-0.5 cursor-pointer shrink-0"
+              >
+                <Trophy className="w-5 h-5 text-amber-300" />
+                <span>بدء الامتحان الشامل المطول 🎯</span>
+              </button>
+            )}
           </div>
 
 
@@ -2402,7 +2433,7 @@ export const GradePortal: React.FC<GradePortalProps> = ({
                       <button
                         onClick={() => {
                           playClickSound();
-                          onStartQuiz(selectedSubject, chapterQuestions);
+                          if (currentStudent || isAdmin) onStartQuiz(selectedSubject, chapterQuestions);
                         }}
                         className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black cursor-pointer shadow-2xs"
                       >
@@ -2512,17 +2543,19 @@ export const GradePortal: React.FC<GradePortalProps> = ({
                   </div>
 
 
-                  <button
-                    disabled={currentSubjectQuestions.length === 0}
-                    onClick={() => {
-                      playClickSound();
-                      onStartQuiz(selectedSubject, currentSubjectQuestions);
-                    }}
-                    className="px-6 py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer shadow-lg shrink-0 transition-transform hover:scale-105"
-                  >
-                    <Trophy className="w-5 h-5 text-amber-400" />
-                    <span>ابدأ الامتحان الشامل المطول الآن ({currentSubjectQuestions.length} سؤال)</span>
-                  </button>
+                  {(currentStudent || isAdmin) && (
+                    <button
+                      disabled={currentSubjectQuestions.length === 0}
+                      onClick={() => {
+                        playClickSound();
+                        onStartQuiz(selectedSubject, currentSubjectQuestions);
+                      }}
+                      className="px-6 py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer shadow-lg shrink-0 transition-transform hover:scale-105"
+                    >
+                      <Trophy className="w-5 h-5 text-amber-400" />
+                      <span>ابدأ الامتحان الشامل المطول الآن ({currentSubjectQuestions.length} سؤال)</span>
+                    </button>
+                  )}
                 </div>
 
 
@@ -2594,7 +2627,7 @@ export const GradePortal: React.FC<GradePortalProps> = ({
                             disabled={!hasQuestions}
                             onClick={() => {
                               playClickSound();
-                              onStartQuiz(selectedSubject, chapterQuestions);
+                              if (currentStudent || isAdmin) onStartQuiz(selectedSubject, chapterQuestions);
                             }}
                             className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-2xs"
                           >

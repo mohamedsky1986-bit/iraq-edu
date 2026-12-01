@@ -1,3 +1,4 @@
+
 import React, { useState } from 'react';
 import { EduProvider, useEdu } from './context/EduContext';
 import { Header } from './components/Header';
@@ -7,51 +8,74 @@ import { AdminPanel } from './components/AdminPanel';
 import { StudentAuthModal } from './components/StudentAuthModal';
 import { AdminLoginModal } from './components/AdminLoginModal';
 import { SupportModal } from './components/SupportModal';
+import { ZipDownloadModal } from './components/ZipDownloadModal';
 import { InteractiveQuizModal } from './components/InteractiveQuizModal';
 import { CertificateModal } from './components/CertificateModal';
 import { QuestionSearchModal } from './components/QuestionSearchModal';
 import { UpgradeModal } from './components/UpgradeModal';
-import { GradeId, Subject, Question, CertificateData } from './types/index';
+import {
+  GradeId,
+  Subject,
+  Question,
+  CertificateData
+} from './types/index';
 import { playClickSound } from './utils/audio';
 import { ShieldCheck, HelpCircle } from 'lucide-react';
 
 function AppContent() {
   const { currentStudent, isAdmin, subjects } = useEdu();
 
-  // Modals state
+  // Modals
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
-  const [authModalMode, setAuthModalMode] = useState<'login' | 'register'>('login');
+  const [authModalMode, setAuthModalMode] =
+    useState<'login' | 'register'>('login');
+
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
   const [isSupportModalOpen, setIsSupportModalOpen] = useState(false);
+  const [isZipModalOpen, setIsZipModalOpen] = useState(false);
   const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
 
-  // حرية دخول الأدمن لأي صف دراسي مباشرة والتعديل فيه كمنتدى
-  const [adminInspectingGradeId, setAdminInspectingGradeId] = useState<GradeId | null>(null);
+  // Guest browsing
+  const [guestGradeId, setGuestGradeId] =
+    useState<GradeId | null>(null);
 
-  // Active Quiz State
+  // Quiz
   const [isQuizModalOpen, setIsQuizModalOpen] = useState(false);
-  const [activeQuizSubject, setActiveQuizSubject] = useState<Subject | null>(null);
-  const [activeQuizQuestions, setActiveQuizQuestions] = useState<Question[]>([]);
+  const [activeQuizSubject, setActiveQuizSubject] =
+    useState<Subject | null>(null);
+  const [activeQuizQuestions, setActiveQuizQuestions] =
+    useState<Question[]>([]);
 
-  // Certificate Modal State
-  const [isCertificateModalOpen, setIsCertificateModalOpen] = useState(false);
-  const [certificateData, setCertificateData] = useState<CertificateData | null>(null);
+  // Certificate
+  const [isCertificateModalOpen, setIsCertificateModalOpen] =
+    useState(false);
+  const [certificateData, setCertificateData] =
+    useState<CertificateData | null>(null);
 
-  // Open Auth with specific grade selected
+  // Open selected grade without registration
   const handleSelectGradeFromHero = (gradeId: GradeId) => {
-    setAuthModalMode('register');
+    playClickSound();
+    setGuestGradeId(gradeId);
+  };
+
+  // Student login
+  const handleOpenLogin = () => {
+    setAuthModalMode('login');
     setIsAuthModalOpen(true);
   };
 
-  // Launch quiz
-  const handleStartQuiz = (subject: Subject, quizQuestions: Question[]) => {
+  // Start quiz
+  const handleStartQuiz = (
+    subject: Subject,
+    quizQuestions: Question[]
+  ) => {
     setActiveQuizSubject(subject);
     setActiveQuizQuestions(quizQuestions);
     setIsQuizModalOpen(true);
   };
 
-  // View Certificate
+  // Certificate
   const handleViewCertificate = (data: CertificateData) => {
     setCertificateData(data);
     setIsCertificateModalOpen(true);
@@ -59,66 +83,63 @@ function AppContent() {
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-800">
+
       {/* Global Header */}
       <Header
-        onOpenAuth={() => {
-          setAuthModalMode('login');
-          setIsAuthModalOpen(true);
-        }}
+        onOpenAuth={handleOpenLogin}
         onOpenAdminLogin={() => setIsAdminModalOpen(true)}
         onOpenSupport={() => setIsSupportModalOpen(true)}
-        onOpenZipModal={() => {}}
+        onOpenZipModal={() => setIsZipModalOpen(true)}
         onOpenSearch={() => setIsSearchModalOpen(true)}
       />
 
-      {/* Main Body */}
+      {/* Main Content */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {isAdmin && adminInspectingGradeId ? (
-          /* دخول الأدمن المباشر لأي صف مع حرية التعديل مثل المنتدى */
-          <GradePortal
-            adminInspectingGradeId={adminInspectingGradeId}
-            onBackToAdmin={() => setAdminInspectingGradeId(null)}
-            onChangeAdminGrade={(newGId) => setAdminInspectingGradeId(newGId)}
-            onStartQuiz={handleStartQuiz}
-            onOpenSearch={() => setIsSearchModalOpen(true)}
-            onOpenUpgradeModal={() => setIsUpgradeModalOpen(true)}
-          />
-        ) : isAdmin ? (
-          /* لوحة تحكم الأدمن مع أزرار الدخول المباشر للصفوف */
-          <AdminPanel
-            onInspectGrade={(gId) => setAdminInspectingGradeId(gId)}
-          />
+
+        {isAdmin ? (
+          <AdminPanel />
+
         ) : currentStudent ? (
-          /* واجهة الطالب المسجل */
           <GradePortal
             onStartQuiz={handleStartQuiz}
             onOpenSearch={() => setIsSearchModalOpen(true)}
             onOpenUpgradeModal={() => setIsUpgradeModalOpen(true)}
           />
+
+        ) : guestGradeId ? (
+          <GradePortal
+            guestGradeId={guestGradeId}
+            onGuestBack={() => setGuestGradeId(null)}
+            onStartQuiz={handleStartQuiz}
+            onOpenSearch={() => setIsSearchModalOpen(true)}
+            onOpenUpgradeModal={() => setIsUpgradeModalOpen(true)}
+          />
+
         ) : (
-          /* الصفحة الرئيسية */
           <HomeHero
             onSelectGrade={handleSelectGradeFromHero}
-            onOpenAuth={() => {
-              setAuthModalMode('login');
-              setIsAuthModalOpen(true);
-            }}
+            onOpenAuth={handleOpenLogin}
             onOpenAdminLogin={() => setIsAdminModalOpen(true)}
-            onOpenZipModal={() => {}}
+            onOpenZipModal={() => setIsZipModalOpen(true)}
           />
         )}
+
       </main>
 
-      {/* Footer (تم حذف زر تحميل المشروع بالكامل) */}
+      {/* Footer */}
       <footer className="bg-white border-t border-slate-200 mt-12 py-8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 font-medium">
+
           <div className="flex items-center gap-2">
-            <span className="font-bold text-slate-900 text-sm">منصة المتفوق التعليمية</span>
+            <span className="font-bold text-slate-900 text-sm">
+              منصة المتفوق التعليمية
+            </span>
             <span>•</span>
             <span>المرحلة الابتدائية - جمهورية العراق 🇮🇶</span>
           </div>
 
           <div className="flex items-center gap-4">
+
             <button
               onClick={() => {
                 playClickSound();
@@ -129,6 +150,7 @@ function AppContent() {
               <HelpCircle className="w-3.5 h-3.5" />
               <span>الدعم الفوري</span>
             </button>
+
             <button
               onClick={() => {
                 playClickSound();
@@ -139,44 +161,56 @@ function AppContent() {
               <ShieldCheck className="w-3.5 h-3.5" />
               <span>لوحة الأدمن</span>
             </button>
+
           </div>
         </div>
       </footer>
 
-      {/* Modals */}
+      {/* Authentication */}
       <StudentAuthModal
         isOpen={isAuthModalOpen}
         onClose={() => setIsAuthModalOpen(false)}
         defaultMode={authModalMode}
       />
 
+      {/* Admin Login */}
       <AdminLoginModal
         isOpen={isAdminModalOpen}
         onClose={() => setIsAdminModalOpen(false)}
       />
 
+      {/* Support */}
       <SupportModal
         isOpen={isSupportModalOpen}
         onClose={() => setIsSupportModalOpen(false)}
       />
 
-      {(currentStudent || isAdmin) && activeQuizSubject && (
+      {/* ZIP Download */}
+      <ZipDownloadModal
+        isOpen={isZipModalOpen}
+        onClose={() => setIsZipModalOpen(false)}
+      />
+
+      {/* Quiz */}
+      {currentStudent && activeQuizSubject && (
         <InteractiveQuizModal
           isOpen={isQuizModalOpen}
           onClose={() => setIsQuizModalOpen(false)}
           subject={activeQuizSubject}
           questions={activeQuizQuestions}
-          gradeId={currentStudent ? currentStudent.gradeId : (adminInspectingGradeId || 'grade-1')}
+          gradeId={currentStudent.gradeId}
           onViewCertificate={handleViewCertificate}
         />
       )}
 
+      {/* Certificate */}
       <CertificateModal
         isOpen={isCertificateModalOpen}
         onClose={() => setIsCertificateModalOpen(false)}
         data={certificateData}
       />
 
+      {/* Question Search */}
       {currentStudent && (
         <QuestionSearchModal
           isOpen={isSearchModalOpen}
@@ -191,11 +225,13 @@ function AppContent() {
         />
       )}
 
+      {/* Upgrade */}
       <UpgradeModal
         isOpen={isUpgradeModalOpen}
         onClose={() => setIsUpgradeModalOpen(false)}
         onOpenAdminLogin={() => setIsAdminModalOpen(true)}
       />
+
     </div>
   );
 }
@@ -207,4 +243,3 @@ export default function App() {
     </EduProvider>
   );
 }
-

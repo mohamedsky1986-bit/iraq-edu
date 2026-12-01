@@ -789,9 +789,13 @@ interface GradePortalProps {
   onStartQuiz: (subject: Subject, questions: Question[]) => void;
   onOpenSearch: () => void;
   onOpenUpgradeModal: () => void;
+
   adminInspectingGradeId?: GradeId | null;
   onBackToAdmin?: () => void;
   onChangeAdminGrade?: (gradeId: GradeId) => void;
+
+  guestGradeId?: GradeId | null;
+  onGuestBack?: () => void;
 }
 
 

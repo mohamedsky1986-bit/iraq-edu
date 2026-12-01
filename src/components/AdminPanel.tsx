@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useEdu } from '../context/EduContext';
+import { AdminLearningManager } from './AdminLearningManager';
 import { db } from '../firebase';
 import { collection, onSnapshot, doc, setDoc, deleteDoc } from 'firebase/firestore';
 import { GradeId, Question, Subject, SubscriptionType } from '../types/index';
@@ -177,7 +178,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onInspectGrade }) => {
 
   // Active Tab
   const [activeTab, setActiveTab] = useState<
-    'curriculum' | 'videos' | 'comments' | 'students' | 'requests' | 'pricing' | 'security'
+    'curriculum' | 'learning' | 'videos' | 'comments' | 'students' | 'requests' | 'pricing' | 'security'
   >('curriculum');
 
 
@@ -771,6 +772,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onInspectGrade }) => {
         <button
           onClick={() => {
             playClickSound();
+            setActiveTab('learning');
+          }}
+          className={`px-4 py-3 rounded-2xl font-black text-xs sm:text-sm flex items-center gap-2 transition-all cursor-pointer ${
+            activeTab === 'learning'
+              ? 'bg-emerald-700 text-white shadow-md'
+              : 'bg-white text-slate-600 hover:bg-emerald-50 border border-emerald-200'
+          }`}
+        >
+          <FileText className="w-4 h-4 text-emerald-500" />
+          <span>المحتوى والامتحانات والتقارير</span>
+        </button>
+
+        <button
+          onClick={() => {
+            playClickSound();
             setActiveTab('comments');
           }}
           className={`px-4 py-3 rounded-2xl font-black text-xs sm:text-sm flex items-center gap-2 transition-all cursor-pointer ${
@@ -864,6 +880,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onInspectGrade }) => {
         </button>
       </div>
 
+
+      {activeTab === 'learning' && <AdminLearningManager />}
 
       {/* TAB 1: CURRICULUM & QUESTIONS BANK (كتابة المنهج والآيات والأحاديث والأسئلة والشرح) */}
       {activeTab === 'curriculum' && (

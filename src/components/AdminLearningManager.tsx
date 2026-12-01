@@ -22,22 +22,37 @@ const SUBJECTS: Record<GradeId, { id: string; name: string }[]> = {
 };
 
 function mapQuestion(raw: any, gradeId: GradeId, subjectId: string, chapterTitle: string, lessonTitle: string): Question {
-  const type = String(raw.type || 'multiple_choice');
+  const rawType = String(raw.questionType || raw.type || 'multiple_choice');
+  const typeAliases: Record<string, string> = {
+    'اختيارات': 'multiple_choice', 'اختيار من متعدد': 'multiple_choice',
+    'صح وخطأ': 'true_false', 'صح أو خطأ': 'true_false',
+    'املأ الفراغ': 'fill_blank', 'فراغات': 'fill_blank',
+    'تعريف': 'definition', 'تعاليل': 'reasoning', 'علل': 'reasoning',
+    'سؤال قصير': 'short_answer'
+  };
+  const type = typeAliases[rawType] || rawType;
   const options = Array.isArray(raw.options) ? raw.options.map(String) : (type === 'true_false' ? ['صح','خطأ'] : []);
-  const correct = raw.correctAnswer ?? raw.answerText ?? '';
-  let correctAnswerIndex = typeof correct === 'number' ? correct : options.findIndex((o: string) => o.trim() === String(correct).trim());
+  const correct = raw.correctAnswer ?? raw.correctAnswerValue ?? raw.correctAnswerIndex ?? raw.answerText ?? raw.answer ?? '';
+  let correctAnswerIndex = typeof correct === 'number'
+    ? correct
+    : options.findIndex((o: string) => o.trim() === String(correct).trim());
   if (type === 'true_false' && correctAnswerIndex < 0) correctAnswerIndex = /^(true|صح|yes|1)$/i.test(String(correct)) ? 0 : 1;
+  if (type === 'multiple_choice' && correctAnswerIndex < 0 && typeof raw.correctAnswerIndex === 'number') correctAnswerIndex = raw.correctAnswerIndex;
+  const idPart = String(raw.id || `q-${Date.now()}-${Math.random().toString(36).slice(2,8)}`);
+  const questionText = String(raw.question || raw.questionText || raw.text || raw.prompt || '').trim();
+  if (!questionText) throw new Error('يوجد سؤال بدون نص السؤال.');
+  if (type === 'multiple_choice' && options.length < 2) throw new Error(`السؤال "${questionText.slice(0,35)}" يحتاج خيارين على الأقل.`);
+  const answerText = String(raw.answerText || raw.correctAnswerText || raw.answer || (typeof correct === 'string' ? correct : options[correctAnswerIndex] || ''));
   return {
-    id: `${gradeId}_${subjectId}_${String(raw.id || `q-${Date.now()}-${Math.random().toString(36).slice(2,8)}`)}`.replace(/[^a-zA-Z0-9_-]/g,'_'),
-    gradeId, subjectId, chapter: chapterTitle, lessonName: lessonTitle,
-    questionText: String(raw.question || raw.questionText || ''),
-    answerText: String(raw.answerText || (typeof correct === 'string' ? correct : options[correctAnswerIndex] || '')),
-    options, correctAnswerIndex,
-    explanation: String(raw.explanation || ''), isVipOnly: Boolean(raw.isVipOnly),
+    id: `${gradeId}_${subjectId}_${idPart}`.replace(/[^a-zA-Z0-9_-]/g,'_'),
+    gradeId, subjectId, chapter: String(raw.chapter || chapterTitle), lessonName: String(raw.lessonName || raw.lessonTitle || lessonTitle),
+    questionText, answerText, options, correctAnswerIndex,
+    explanation: String(raw.explanation || raw.reason || ''),
+    isVipOnly: Boolean(raw.isVipOnly ?? raw.vip),
     difficulty: ['easy','medium','hard'].includes(raw.difficulty) ? raw.difficulty : 'medium',
     tags: Array.isArray(raw.tags) ? raw.tags.map(String) : [],
     questionType: (['multiple_choice','true_false','fill_blank','definition','reasoning','short_answer'].includes(type) ? type : 'multiple_choice') as Question['questionType'],
-    correctAnswerValue: typeof correct === 'string' ? correct : (options[correctAnswerIndex] || ''),
+    correctAnswerValue: String(raw.correctAnswerValue || answerText || (options[correctAnswerIndex] || '')),
     chapterId: String(raw.chapterId || ''), lessonId: String(raw.lessonId || ''),
   } as Question;
 }
@@ -55,6 +70,9 @@ export const AdminLearningManager: React.FC = () => {
   const [examTitle, setExamTitle] = useState('');
   const [examDuration, setExamDuration] = useState(30);
   const [examVip, setExamVip] = useState(false);
+  const [editingExamId, setEditingExamId] = useState<string | null>(null);
+  const [examDescription, setExamDescription] = useState('');
+  const examFileRef = useRef<HTMLInputElement>(null);
   const [selectedQuestions, setSelectedQuestions] = useState<string[]>([]);
   const [reportAttempt, setReportAttempt] = useState<QuizAttempt | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -158,7 +176,7 @@ export const AdminLearningManager: React.FC = () => {
   const parsedCounts = useMemo(() => {
     const chapters = parsed?.chapters || [];
     const lessons = chapters.flatMap((c:any) => c.lessons || []);
-    return { chapters: chapters.length, lessons: lessons.length, questions: lessons.reduce((n:number,l:any)=>n+(l.questions?.length||0),0), exams: parsed?.exams?.length || 0 };
+    return { chapters: chapters.length, lessons: lessons.length, questions: lessons.reduce((n:number,l:any)=>n+(l.questions?.length||0),0) + (parsed?.questions?.length || 0), exams: parsed?.exams?.length || 0 };
   }, [parsed]);
 
   const handleFile = async (file?: File) => {
@@ -166,10 +184,31 @@ export const AdminLearningManager: React.FC = () => {
     setMessage(''); setParsed(null); setFileName(file.name);
     try {
       const json = JSON.parse(await file.text());
-      if (!json.grade?.id || !json.subject?.id || !Array.isArray(json.chapters)) throw new Error('الملف لا يحتوي grade و subject و chapters بالشكل المطلوب.');
-      if (!GRADES_DATA.some(g => g.id === json.grade.id)) throw new Error('الصف غير معروف. استخدم grade-1 إلى grade-6.');
-      setParsed(json);
-      setMessage('تم فحص الملف بنجاح. راجع الأعداد ثم اضغط استيراد.');
+      const gradeId = json.grade?.id || json.gradeId;
+      const subjectId = json.subject?.id || json.subjectId;
+      if (!gradeId || !subjectId || (!Array.isArray(json.chapters) && !Array.isArray(json.questions) && !Array.isArray(json.exams))) {
+        throw new Error('صيغة الملف غير صحيحة. يجب أن يحتوي gradeId و subjectId و chapters أو questions.');
+      }
+      if (!GRADES_DATA.some(g => g.id === gradeId)) throw new Error('الصف غير معروف. استخدم grade-1 إلى grade-6.');
+      const gradeSubjects = SUBJECTS[gradeId as GradeId] || [];
+      if (!gradeSubjects.some(sub => sub.id === subjectId)) throw new Error('رمز المادة لا يطابق الصف المحدد. راجع subjectId في ملف JSON.');
+      const normalized = {
+        ...json,
+        grade: { id: gradeId, name: json.grade?.name || GRADES_DATA.find(g=>g.id===gradeId)?.name || '' },
+        subject: { id: subjectId, name: json.subject?.name || gradeSubjects.find(x=>x.id===subjectId)?.name || '' },
+        chapters: Array.isArray(json.chapters) ? json.chapters : [],
+        questions: Array.isArray(json.questions) ? json.questions : [],
+        exams: Array.isArray(json.exams) ? json.exams : [],
+      };
+      const hasChapterQuestions = normalized.chapters.some((c:any)=>(c.lessons||[]).some((l:any)=>Array.isArray(l.questions)&&l.questions.length));
+      if (!normalized.chapters.length && !normalized.questions.length && !normalized.exams.length) {
+        throw new Error('الملف لا يحتوي فصولاً أو أسئلة أو امتحانات.');
+      }
+      if (!hasChapterQuestions && normalized.questions.length===0 && normalized.exams.length===0 && normalized.chapters.length) {
+        throw new Error('الفصول موجودة لكن لا تحتوي دروساً أو أسئلة.');
+      }
+      setParsed(normalized);
+      setMessage('تم فحص الملف بنجاح. راجع الصف والمادة والأعداد ثم اضغط استيراد.');
     } catch (e:any) { setMessage(`تعذر قراءة الملف: ${e.message || 'تأكد من صحة JSON'}`); }
   };
 
@@ -177,55 +216,127 @@ export const AdminLearningManager: React.FC = () => {
     if (!parsed) return;
     setBusy(true); setMessage('جارٍ استيراد المحتوى...');
     try {
-      const batch = writeBatch(db);
-      let writes = 0;
+      const writes: Array<{path:string; data:any}> = [];
+      const importedQuestionIds = new Map<string,string>();
+      const addQuestionWrite = (raw:any, chapterTitle:string, lessonTitle:string) => {
+        const q = mapQuestion(raw, parsed.grade.id, parsed.subject.id, chapterTitle, lessonTitle);
+        writes.push({path:`questions/${q.id}`, data:q});
+        if (raw.id != null) importedQuestionIds.set(String(raw.id), q.id);
+      };
       for (const chapter of parsed.chapters || []) {
         for (const lesson of chapter.lessons || []) {
-          const lessonId = `${parsed.grade.id}_${parsed.subject.id}_${lesson.id || Date.now()}`.replace(/[^a-zA-Z0-9_-]/g,'_');
-          batch.set(doc(db,'curriculum_lessons',lessonId), {
+          const rawLessonId = String(lesson.id || `lesson-${Date.now()}-${writes.length}`);
+          const lessonId = `${parsed.grade.id}_${parsed.subject.id}_${rawLessonId}`.replace(/[^a-zA-Z0-9_-]/g,'_');
+          writes.push({path:`curriculum_lessons/${lessonId}`, data:{
             id: lessonId, gradeId: parsed.grade.id, gradeName: parsed.grade.name,
             subjectId: parsed.subject.id, subjectName: parsed.subject.name,
             chapterId: chapter.id || '', chapterTitle: chapter.title || 'فصل',
             title: lesson.title || 'درس جديد', order: lesson.order || 0,
-            explanation: lesson.explanation || {}, importedAt: new Date().toISOString(),
-          }); writes++;
-          for (const raw of lesson.questions || []) {
-            const q = mapQuestion(raw, parsed.grade.id, parsed.subject.id, chapter.title || 'فصل', lesson.title || 'درس');
-            batch.set(doc(db,'questions',q.id), q); writes++;
-          }
+            explanation: lesson.explanation || { intro: lesson.intro || '', sections: lesson.sections || (lesson.body ? [{heading:lesson.title||'',body:lesson.body}] : []), summary: lesson.summary || '' },
+            importedAt: new Date().toISOString(),
+          }});
+          for (const raw of lesson.questions || []) addQuestionWrite(raw, chapter.title || 'فصل', lesson.title || 'درس');
         }
       }
+      for (const raw of parsed.questions || []) addQuestionWrite(raw, raw.chapter || 'أسئلة عامة', raw.lessonName || raw.lessonTitle || 'أسئلة عامة');
       for (const rawExam of parsed.exams || []) {
-        const examId = String(rawExam.id || `exam-${Date.now()}`).replace(/[^a-zA-Z0-9_-]/g,'_');
-        batch.set(doc(db,'managed_exams',examId), {
-          ...rawExam, id: examId, gradeId: parsed.grade.id, subjectId: parsed.subject.id,
-          questionIds: (rawExam.questionIds || []).map((qid: string) => `${parsed.grade.id}_${parsed.subject.id}_${qid}`.replace(/[^a-zA-Z0-9_-]/g,'_')),
-          createdAt: new Date().toISOString(), isPublished: Boolean(rawExam.isPublished),
-          isVipOnly: Boolean(rawExam.isVipOnly),
-        }); writes++;
+        const rawId = String(rawExam.id || `exam-${Date.now()}-${writes.length}`);
+        const examId = `${parsed.grade.id}_${parsed.subject.id}_${rawId}`.replace(/[^a-zA-Z0-9_-]/g,'_');
+        const embeddedQuestionIds: string[] = [];
+        for (const rawQ of (rawExam.questions || [])) {
+          const q = mapQuestion(rawQ, parsed.grade.id, parsed.subject.id, rawQ.chapter || rawExam.title || 'امتحان', rawQ.lessonName || 'أسئلة الامتحان');
+          writes.push({path:`questions/${q.id}`,data:q});
+          embeddedQuestionIds.push(q.id);
+          if (rawQ.id != null) importedQuestionIds.set(String(rawQ.id),q.id);
+        }
+        const rawQuestionIds = Array.isArray(rawExam.questionIds) ? rawExam.questionIds : [];
+        const questionIds = embeddedQuestionIds.length ? embeddedQuestionIds : rawQuestionIds.map((qid:string)=>importedQuestionIds.get(String(qid)) || `${parsed.grade.id}_${parsed.subject.id}_${String(qid)}`.replace(/[^a-zA-Z0-9_-]/g,'_'));
+        writes.push({path:`managed_exams/${examId}`,data:{
+          ...rawExam, id:examId, title:String(rawExam.title || rawExam.name || 'امتحان جديد'),
+          gradeId:parsed.grade.id, subjectId:parsed.subject.id, questionIds,
+          questionCount:questionIds.length || Number(rawExam.questionCount || 0),
+          durationMinutes:Number(rawExam.durationMinutes || rawExam.duration || 30),
+          passPercentage:Number(rawExam.passPercentage || 50),
+          createdAt:new Date().toISOString(), isPublished:Boolean(rawExam.isPublished), isVipOnly:Boolean(rawExam.isVipOnly),
+        }});
       }
-      if (writes > 450) throw new Error('الملف كبير جداً لدفعة واحدة. قسّمه إلى ملفات أصغر حسب الفصل.');
-      await batch.commit();
-      setMessage(`نجح الاستيراد: ${parsedCounts.chapters} فصل، ${parsedCounts.lessons} درس، ${parsedCounts.questions} سؤال، ${parsedCounts.exams} امتحان.`);
+      if (!writes.length) throw new Error('لم يتم العثور على أي محتوى صالح للاستيراد.');
+      // Firestore يسمح بحد أقصى 500 عملية في الدفعة؛ نستخدم 400 لتفادي تجاوز الحد.
+      for (let i=0;i<writes.length;i+=400) {
+        const batch = writeBatch(db);
+        writes.slice(i,i+400).forEach(item=>batch.set(doc(db,item.path),item.data,{merge:true}));
+        await batch.commit();
+      }
+      setMessage(`نجح الاستيراد: ${parsedCounts.chapters} فصل، ${parsedCounts.lessons} درس، ${parsedCounts.questions} سؤال، ${parsedCounts.exams} امتحان. الصف: ${parsed.grade.name}، المادة: ${parsed.subject.name}.`);
       setParsed(null); setFileName(''); if (fileRef.current) fileRef.current.value = '';
-    } catch (e:any) { setMessage(`فشل الاستيراد: ${e.message || 'خطأ غير معروف'}`); }
+    } catch (e:any) { setMessage(`فشل الاستيراد: ${e.code ? `${e.code}: ` : ''}${e.message || 'خطأ غير معروف'}`); }
     finally { setBusy(false); }
   };
 
+  const handleExamJson = async (file?: File) => {
+    if (!file) return;
+    setBusy(true); setMessage('');
+    try {
+      const data = JSON.parse(await file.text());
+      const gradeId = data.gradeId || data.grade?.id || examGrade;
+      const subjectId = data.subjectId || data.subject?.id || examSubject;
+      if (!GRADES_DATA.some(g=>g.id===gradeId) || !(SUBJECTS[gradeId as GradeId]||[]).some(x=>x.id===subjectId)) {
+        throw new Error('حدد صفاً ومادة صحيحين في ملف الامتحان أو من الاختيارات.');
+      }
+      if (!data.title && !data.name) throw new Error('أضف title لعنوان الامتحان.');
+      if (!Array.isArray(data.questions) || !data.questions.length) throw new Error('ملف الامتحان يجب أن يحتوي مصفوفة questions وبداخلها سؤال واحد على الأقل.');
+      const mapped = data.questions.map((q:any,i:number)=>mapQuestion(q,gradeId,subjectId,String(q.chapter||data.chapter||'امتحان'),String(q.lessonName||'أسئلة الامتحان')));
+      const batchWrites = mapped.map(q=>({path:`questions/${q.id}`,data:q}));
+      const examId = `${gradeId}_${subjectId}_${String(data.id||`exam-${Date.now()}`).replace(/[^a-zA-Z0-9_-]/g,'_')}`;
+      batchWrites.push({path:`managed_exams/${examId}`,data:{
+        id:examId,title:String(data.title||data.name),description:String(data.description||''),
+        gradeId,subjectId,questionIds:mapped.map(q=>q.id),questionCount:mapped.length,
+        durationMinutes:Number(data.durationMinutes||data.duration||30),passPercentage:Number(data.passPercentage||50),
+        isPublished:Boolean(data.isPublished),isVipOnly:Boolean(data.isVipOnly),createdAt:new Date().toISOString()
+      }});
+      for(let i=0;i<batchWrites.length;i+=400){
+        const batch=writeBatch(db);
+        batchWrites.slice(i,i+400).forEach(item=>batch.set(doc(db,item.path),item.data,{merge:true}));
+        await batch.commit();
+      }
+      setMessage(`تم استيراد الامتحان "${data.title||data.name}" مع ${mapped.length} سؤالاً إلى ${GRADES_DATA.find(g=>g.id===gradeId)?.name} / ${(SUBJECTS[gradeId as GradeId]||[]).find(x=>x.id===subjectId)?.name}.`);
+      if(examFileRef.current) examFileRef.current.value='';
+    } catch(e:any){setMessage(`فشل استيراد الامتحان: ${e.code ? `${e.code}: ` : ''}${e.message||'خطأ غير معروف'}`);}
+    finally{setBusy(false);}
+  };
+
   const createExam = async () => {
-    if (!examTitle.trim() || selectedQuestions.length === 0) { setMessage('اكتب اسم الامتحان واختر سؤالاً واحداً على الأقل.'); return; }
+    if (!examTitle.trim()) { setMessage('اكتب اسم الامتحان.'); return; }
+    if (selectedQuestions.length === 0) { setMessage('اختر سؤالاً واحداً على الأقل من بنك الأسئلة.'); return; }
     setBusy(true);
     try {
-      const id = `exam-${Date.now()}`;
+      const id = editingExamId || `exam-${Date.now()}`;
       await setDoc(doc(db,'managed_exams',id), {
-        id, title: examTitle.trim(), gradeId: examGrade, subjectId: examSubject,
+        id, title: examTitle.trim(), description: examDescription.trim(),
+        gradeId: examGrade, subjectId: examSubject,
         questionIds: selectedQuestions, questionCount: selectedQuestions.length,
-        durationMinutes: examDuration, passPercentage: 50, isPublished: false,
-        isVipOnly: examVip, createdAt: new Date().toISOString(),
-      });
-      setExamTitle(''); setSelectedQuestions([]); setMessage('تم إنشاء الامتحان كمسودة. انشره بعد مراجعة الأسئلة.');
-    } catch (e:any) { setMessage(`تعذر إنشاء الامتحان: ${e.message}`); }
+        durationMinutes: examDuration, passPercentage: 50,
+        isPublished: editingExamId ? (exams.find(x=>x.id===editingExamId)?.isPublished || false) : false,
+        isVipOnly: examVip, createdAt: editingExamId ? (exams.find(x=>x.id===editingExamId)?.createdAt || new Date().toISOString()) : new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      }, {merge:true});
+      setExamTitle(''); setExamDescription(''); setSelectedQuestions([]); setEditingExamId(null);
+      setMessage(editingExamId ? 'تم حفظ تعديلات الامتحان.' : 'تم إنشاء الامتحان كمسودة. انشره بعد مراجعة الأسئلة.');
+    } catch (e:any) { setMessage(`تعذر حفظ الامتحان: ${e.code ? `${e.code}: ` : ''}${e.message}`); }
     finally { setBusy(false); }
+  };
+
+  const editExam = async (exam: ManagedExam) => {
+    setEditingExamId(exam.id);
+    setExamTitle(exam.title || '');
+    setExamDescription(exam.description || '');
+    setExamGrade(exam.gradeId);
+    setExamSubject(exam.subjectId);
+    setExamDuration(exam.durationMinutes || 30);
+    setExamVip(Boolean(exam.isVipOnly));
+    setSelectedQuestions(exam.questionIds || []);
+    setTab('exams');
+    window.scrollTo({top:0,behavior:'smooth'});
   };
 
   const toggleExam = async (exam: ManagedExam, field: 'isPublished'|'isVipOnly') => {
@@ -235,7 +346,8 @@ export const AdminLearningManager: React.FC = () => {
 
   const removeExam = async (id:string) => {
     if (!window.confirm('حذف هذا الامتحان؟')) return;
-    await deleteDoc(doc(db,'managed_exams',id));
+    try { await deleteDoc(doc(db,'managed_exams',id)); setMessage('تم حذف الامتحان.'); }
+    catch(e:any) { setMessage(`تعذر حذف الامتحان: ${e.code ? `${e.code}: ` : ''}${e.message}`); }
   };
 
   const clearOldContent = async () => {
@@ -322,8 +434,10 @@ export const AdminLearningManager: React.FC = () => {
 
     {tab==='exams' && <div className="space-y-4">
       <div className="rounded-3xl bg-white border border-slate-200 p-4 sm:p-6 space-y-3">
-        <h3 className="text-xl font-black">إنشاء امتحان جديد</h3>
+        <h3 className="text-xl font-black">{editingExamId ? 'تعديل الامتحان' : 'إنشاء امتحان جديد'}</h3>
+        <p className="text-sm text-slate-500">يمكنك إنشاء الامتحان من الأسئلة المستوردة أو رفع ملف JSON مستقل للامتحان.</p>
         <input value={examTitle} onChange={e=>setExamTitle(e.target.value)} placeholder="عنوان الامتحان" className="w-full rounded-xl border p-3"/>
+        <textarea value={examDescription} onChange={e=>setExamDescription(e.target.value)} placeholder="وصف الامتحان (اختياري)" className="w-full rounded-xl border p-3 min-h-16"/>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <select value={examGrade} onChange={e=>{setExamGrade(e.target.value as GradeId);setSelectedQuestions([]);setExamSubject(SUBJECTS[e.target.value as GradeId][0].id)}} className="rounded-xl border p-3">{GRADES_DATA.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select>
           <select value={examSubject} onChange={e=>setExamSubject(e.target.value)} className="rounded-xl border p-3">{SUBJECTS[examGrade].map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select>
@@ -331,9 +445,15 @@ export const AdminLearningManager: React.FC = () => {
         <label className="block text-sm font-bold">مدة الامتحان بالدقائق<input type="number" min="1" max="240" value={examDuration} onChange={e=>setExamDuration(Number(e.target.value))} className="mt-1 w-full rounded-xl border p-3"/></label>
         <label className="flex items-center gap-2 text-sm font-bold"><input type="checkbox" checked={examVip} onChange={e=>setExamVip(e.target.checked)}/> امتحان VIP</label>
         <div className="rounded-2xl bg-slate-50 p-3 max-h-64 overflow-auto space-y-2"><div className="font-black text-sm">اختر أسئلة الامتحان ({selectedQuestions.length})</div>{matchingQuestions.length===0?<p className="text-sm text-slate-500">لا توجد أسئلة لهذه المادة. استورد ملف JSON أولاً.</p>:matchingQuestions.map(q=><label key={q.id} className="flex gap-2 items-start rounded-xl bg-white p-3 border"><input type="checkbox" checked={selectedQuestions.includes(q.id)} onChange={e=>setSelectedQuestions(old=>e.target.checked?[...old,q.id]:old.filter(id=>id!==q.id))}/><span className="text-sm font-semibold">{q.questionText}</span></label>)}</div>
-        <button disabled={busy} onClick={createExam} className="w-full rounded-xl bg-slate-900 text-white p-3 font-black">إنشاء الامتحان كمسودة</button>
+        <button disabled={busy} onClick={createExam} className="w-full rounded-xl bg-slate-900 text-white p-3 font-black">{busy?'جارٍ الحفظ...':editingExamId?'حفظ تعديلات الامتحان':'إنشاء الامتحان كمسودة'}</button>
+        {editingExamId && <button onClick={()=>{setEditingExamId(null);setExamTitle('');setExamDescription('');setSelectedQuestions([]);setExamVip(false);}} className="w-full rounded-xl bg-slate-100 text-slate-700 p-3 font-bold">إلغاء التعديل</button>}
+        <div className="border-t pt-4 space-y-2">
+          <h4 className="font-black">استيراد امتحان من ملف JSON مستقل</h4>
+          <input ref={examFileRef} type="file" accept=".json,application/json" onChange={e=>handleExamJson(e.target.files?.[0])} className="block w-full rounded-xl border border-dashed border-emerald-300 bg-emerald-50 p-3 text-sm"/>
+          <a href="/exam-json-template.json" download className="text-sm text-emerald-700 underline font-bold">تحميل قالب امتحان JSON</a>
+        </div>
       </div>
-      <div className="space-y-2">{exams.map(exam=><div key={exam.id} className="rounded-2xl border bg-white p-4 flex flex-wrap items-center justify-between gap-3"><div><div className="font-black">{exam.title}</div><div className="text-xs text-slate-500 mt-1">{GRADES_DATA.find(g=>g.id===exam.gradeId)?.name} • {exam.questionCount} سؤال • {exam.durationMinutes} دقيقة</div><div className="flex gap-2 mt-2">{exam.isPublished?<span className="text-xs text-emerald-700 font-bold">منشور</span>:<span className="text-xs text-amber-700 font-bold">مسودة</span>}{exam.isVipOnly&&<span className="text-xs text-amber-700 font-bold">VIP</span>}</div></div><div className="flex gap-2"><button onClick={()=>toggleExam(exam,'isPublished')} className="p-2 rounded-lg bg-sky-50 text-sky-700" title="نشر/إخفاء">{exam.isPublished?<EyeOff size={18}/>:<Eye size={18}/>}</button><button onClick={()=>toggleExam(exam,'isVipOnly')} className="p-2 rounded-lg bg-amber-50 text-amber-700" title="VIP"><Crown size={18}/></button><button onClick={()=>removeExam(exam.id)} className="p-2 rounded-lg bg-rose-50 text-rose-700" title="حذف"><Trash2 size={18}/></button></div></div>)}</div>
+      <div className="space-y-2">{exams.map(exam=><div key={exam.id} className="rounded-2xl border bg-white p-4 flex flex-wrap items-center justify-between gap-3"><div><div className="font-black">{exam.title}</div><div className="text-xs text-slate-500 mt-1">{GRADES_DATA.find(g=>g.id===exam.gradeId)?.name} • {exam.questionCount} سؤال • {exam.durationMinutes} دقيقة</div><div className="flex gap-2 mt-2">{exam.isPublished?<span className="text-xs text-emerald-700 font-bold">منشور</span>:<span className="text-xs text-amber-700 font-bold">مسودة</span>}{exam.isVipOnly&&<span className="text-xs text-amber-700 font-bold">VIP</span>}</div></div><div className="flex gap-2"><button onClick={()=>editExam(exam)} className="p-2 rounded-lg bg-emerald-50 text-emerald-700" title="تعديل الامتحان"><Edit3 size={18}/></button><button onClick={()=>toggleExam(exam,'isPublished')} className="p-2 rounded-lg bg-sky-50 text-sky-700" title="نشر/إخفاء">{exam.isPublished?<EyeOff size={18}/>:<Eye size={18}/>}</button><button onClick={()=>toggleExam(exam,'isVipOnly')} className="p-2 rounded-lg bg-amber-50 text-amber-700" title="VIP"><Crown size={18}/></button><button onClick={()=>removeExam(exam.id)} className="p-2 rounded-lg bg-rose-50 text-rose-700" title="حذف"><Trash2 size={18}/></button></div></div>)}</div>
     </div>}
 
     {tab==='reports' && <div className="rounded-3xl bg-white border border-slate-200 p-4 space-y-3"><h3 className="text-xl font-black">سجل نتائج الطلاب</h3>{quizAttempts.length===0?<p className="text-slate-500 text-sm">لا توجد نتائج بعد. ستظهر المحاولات الجديدة هنا.</p>:quizAttempts.map(a=><div key={a.id} className="rounded-2xl border p-3"><button className="w-full text-right flex flex-wrap justify-between gap-2" onClick={()=>setReportAttempt(reportAttempt?.id===a.id?null:a)}><span><b>{a.studentName}</b><span className="block text-xs text-slate-500 mt-1">{a.subjectName} • {a.date}</span></span><span className="font-black text-emerald-700">{a.score}/{a.totalQuestions} ({a.percentage}%)</span></button>{reportAttempt?.id===a.id&&<div className="mt-3 border-t pt-3 space-y-2">{a.questionResults?.length? <><div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs font-bold text-amber-900">نقاط تحتاج مراجعة: {[...new Set(a.questionResults.filter(q=>!q.isCorrect).map(q=>q.chapter || q.lessonName).filter(Boolean))].join('، ') || 'لا توجد أخطاء مسجلة في هذه المحاولة.'}</div>{a.questionResults.map((q,i)=><div key={q.questionId||i} className={`rounded-xl p-3 text-sm ${q.isCorrect?'bg-emerald-50':'bg-rose-50'}`}><b>{i+1}. {q.questionText}</b><div className="mt-1">إجابة الطالب: {q.selectedAnswer}</div><div>الإجابة الصحيحة: {q.correctAnswer}</div><div className="text-xs mt-1">{q.chapter} • {q.lessonName}</div></div>)}</>:<p className="text-xs text-slate-500">هذه محاولة قديمة ولا تحتوي تفاصيل الإجابات.</p>}</div>}</div>)}</div>}

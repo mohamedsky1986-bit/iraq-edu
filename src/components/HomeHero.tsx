@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { GRADES_DATA, DEFAULT_SUBJECTS } from '../data/initialData';
 import { GradeId } from '../types/index';
 import { playClickSound, playCorrectSound } from '../utils/audio';
@@ -312,7 +312,7 @@ export const HomeHero: React.FC<HomeHeroProps> = ({
         </div>
 
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
           {GRADES_DATA.map((grade) => (
             <div
               key={grade.id}
@@ -320,11 +320,11 @@ export const HomeHero: React.FC<HomeHeroProps> = ({
                 playClickSound();
                 onSelectGrade(grade.id);
               }}
-              className="p-6 rounded-3xl bg-white border border-slate-200/90 hover:border-emerald-400 hover:shadow-xl transition-all duration-200 flex flex-col justify-between cursor-pointer group"
+              className={`p-4 sm:p-6 rounded-3xl bg-gradient-to-br ${grade.bgColor} border-2 border-white shadow-sm hover:shadow-xl transition-all duration-200 flex flex-col justify-between cursor-pointer group ring-1 ring-slate-200/80`}
             >
               <div>
                 <div className="flex items-center justify-between mb-3">
-                  <span className="text-4xl p-3 rounded-2xl bg-slate-50 group-hover:scale-110 transition-transform">
+                  <span className="text-4xl p-3 rounded-2xl bg-white/80 shadow-sm group-hover:scale-110 transition-transform">
                     {grade.icon}
                   </span>
                   <span className={`text-xs font-black px-2.5 py-1 rounded-full border ${grade.badgeColor}`}>
@@ -333,10 +333,10 @@ export const HomeHero: React.FC<HomeHeroProps> = ({
                 </div>
 
 
-                <h3 className="text-lg font-black text-slate-900 mb-1.5 group-hover:text-emerald-700 transition-colors">
+                <h3 className="text-xl sm:text-2xl font-black text-slate-950 mb-2 group-hover:text-emerald-800 transition-colors">
                   {grade.name}
                 </h3>
-                <p className="text-xs text-slate-500 leading-relaxed font-medium">
+                <p className="text-sm sm:text-base text-slate-700 leading-7 font-semibold">
                   {grade.description}
                 </p>
 

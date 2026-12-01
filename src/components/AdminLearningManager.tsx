@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { collection, deleteDoc, doc, getDocs, onSnapshot, setDoc, writeBatch } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, setDoc, writeBatch } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useEdu } from '../context/EduContext';
 import { GRADES_DATA } from '../data/initialData';
 import { GradeId, Question, QuizAttempt } from '../types';
-import { FileJson, Upload, Trash2, ClipboardList, BarChart3, ShieldCheck, CheckCircle2, AlertTriangle, Crown, Eye, EyeOff } from 'lucide-react';
+import { FileJson, Upload, Trash2, ClipboardList, BarChart3, ShieldCheck, AlertTriangle, Crown, Eye, EyeOff, BookOpen, PlusCircle, Save, Settings2, Edit3 } from 'lucide-react';
 
 type ManagedExam = {
   id: string; title: string; description?: string; gradeId: GradeId; subjectId: string;
@@ -43,8 +43,8 @@ function mapQuestion(raw: any, gradeId: GradeId, subjectId: string, chapterTitle
 }
 
 export const AdminLearningManager: React.FC = () => {
-  const { questions, quizAttempts } = useEdu();
-  const [tab, setTab] = useState<'import'|'exams'|'reports'|'cleanup'>('import');
+  const { questions, quizAttempts, addQuestion, updateQuestion, deleteQuestion } = useEdu();
+  const [tab, setTab] = useState<'content'|'import'|'exams'|'reports'|'cleanup'|'grades'|'visitors'>('content');
   const [parsed, setParsed] = useState<any | null>(null);
   const [fileName, setFileName] = useState('');
   const [message, setMessage] = useState('');
@@ -58,10 +58,102 @@ export const AdminLearningManager: React.FC = () => {
   const [selectedQuestions, setSelectedQuestions] = useState<string[]>([]);
   const [reportAttempt, setReportAttempt] = useState<QuizAttempt | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [lessonGrade, setLessonGrade] = useState<GradeId>('grade-5');
+  const [lessonSubject, setLessonSubject] = useState('math-5');
+  const [lessonChapter, setLessonChapter] = useState('الفصل الأول');
+  const [lessonTitle, setLessonTitle] = useState('');
+  const [lessonIntro, setLessonIntro] = useState('');
+  const [lessonBody, setLessonBody] = useState('');
+  const [lessonSummary, setLessonSummary] = useState('');
+  const [lessonImage, setLessonImage] = useState('');
+  const [lessonAudio, setLessonAudio] = useState('');
+  const [editingLessonId, setEditingLessonId] = useState<string | null>(null);
+  const [lessons, setLessons] = useState<any[]>([]);
+  const [questionText, setQuestionText] = useState('');
+  const [editingQuestionId, setEditingQuestionId] = useState<string | null>(null);
+  const [questionAnswer, setQuestionAnswer] = useState('');
+  const [questionType, setQuestionType] = useState<Question['questionType']>('multiple_choice');
+  const [questionOptions, setQuestionOptions] = useState('');
+  const [questionChapter, setQuestionChapter] = useState('الفصل الأول');
+  const [questionVip, setQuestionVip] = useState(false);
+  const [enabledGrades, setEnabledGrades] = useState<string[]>(['grade-1','grade-2','grade-3','grade-4','grade-5','grade-6']);
+  const [visitors, setVisitors] = useState<any[]>([]);
 
   useEffect(() => onSnapshot(collection(db, 'managed_exams'), snap => {
     setExams(snap.docs.map(d => ({ id:d.id, ...d.data() } as ManagedExam)));
   }), []);
+
+  useEffect(() => onSnapshot(collection(db, 'curriculum_lessons'), snap => {
+    setLessons(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+  }), []);
+
+  useEffect(() => onSnapshot(collection(db, 'visitor_events'), snap => {
+    setVisitors(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a:any,b:any)=>String(b.visitedAt||'').localeCompare(String(a.visitedAt||''))));
+  }), []);
+
+  useEffect(() => {
+    getDoc(doc(db, 'platform_settings', 'grade_visibility')).then(snap => {
+      const value = snap.data()?.enabledGrades;
+      if (Array.isArray(value)) setEnabledGrades(value);
+    }).catch(() => {});
+  }, []);
+
+  const saveLesson = async () => {
+    if (!lessonTitle.trim() || !lessonBody.trim()) { setMessage('اكتب عنوان الدرس ونص الشرح على الأقل.'); return; }
+    setBusy(true);
+    try {
+      const id = editingLessonId || `lesson_${lessonGrade}_${lessonSubject}_${Date.now()}`;
+      const gradeName = GRADES_DATA.find(g => g.id === lessonGrade)?.name || '';
+      const subjectName = SUBJECTS[lessonGrade].find(s => s.id === lessonSubject)?.name || '';
+      await setDoc(doc(db, 'curriculum_lessons', id), {
+        id, gradeId: lessonGrade, gradeName, subjectId: lessonSubject, subjectName,
+        chapterTitle: lessonChapter.trim() || 'الفصل الأول', title: lessonTitle.trim(), order: lessons.length + 1,
+        explanation: { intro: lessonIntro, sections: [{ heading: lessonTitle.trim(), body: lessonBody, imageUrl: lessonImage, audioUrl: lessonAudio }], summary: lessonSummary },
+        createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+      });
+      setLessonTitle(''); setLessonIntro(''); setLessonBody(''); setLessonSummary(''); setLessonImage(''); setLessonAudio(''); setEditingLessonId(null);
+      setMessage('تم حفظ الدرس. سيظهر ضمن الصف والمادة المحددين بعد تحديث المنهج.');
+    } catch (e:any) { setMessage(`تعذر حفظ الدرس: ${e.message}`); }
+    finally { setBusy(false); }
+  };
+
+  const editLesson = (lesson: any) => {
+    setEditingLessonId(lesson.id);
+    setLessonGrade(lesson.gradeId);
+    setLessonSubject(lesson.subjectId);
+    setLessonChapter(lesson.chapterTitle || 'الفصل الأول');
+    setLessonTitle(lesson.title || '');
+    setLessonIntro(lesson.explanation?.intro || '');
+    const section = lesson.explanation?.sections?.[0] || {};
+    setLessonBody(section.body || '');
+    setLessonImage(section.imageUrl || '');
+    setLessonAudio(section.audioUrl || '');
+    setLessonSummary(lesson.explanation?.summary || '');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const removeLesson = async (id: string) => {
+    if (!window.confirm('حذف هذا الدرس نهائياً؟')) return;
+    try { await deleteDoc(doc(db, 'curriculum_lessons', id)); setMessage('تم حذف الدرس.'); }
+    catch (e:any) { setMessage(`تعذر حذف الدرس: ${e.message}`); }
+  };
+
+  const saveManualQuestion = () => {
+    if (!questionText.trim() || !questionAnswer.trim()) { setMessage('اكتب نص السؤال والإجابة الصحيحة.'); return; }
+    const options = questionType === 'multiple_choice' ? questionOptions.split('\n').map(v => v.trim()).filter(Boolean) : questionType === 'true_false' ? ['صح','خطأ'] : [];
+    if (questionType === 'multiple_choice' && options.length < 2) { setMessage('أدخل خيارين على الأقل، كل خيار بسطر.'); return; }
+    const correctAnswerIndex = options.findIndex(v => v === questionAnswer.trim());
+    const payload = { gradeId: lessonGrade, subjectId: lessonSubject, chapter: questionChapter, lessonName: lessonTitle || 'أسئلة عامة', questionText: questionText.trim(), answerText: questionAnswer.trim(), options, correctAnswerIndex: correctAnswerIndex >= 0 ? correctAnswerIndex : 0, explanation: '', isVipOnly: questionVip, difficulty: 'medium' as const, tags: [questionChapter], questionType: questionType || 'multiple_choice', correctAnswerValue: questionAnswer.trim() };
+    if (editingQuestionId) updateQuestion(editingQuestionId, payload); else addQuestion(payload);
+    setEditingQuestionId(null); setQuestionText(''); setQuestionAnswer(''); setQuestionOptions(''); setQuestionVip(false); setMessage(editingQuestionId ? 'تم تعديل السؤال.' : 'تمت إضافة السؤال إلى بنك الأسئلة.');
+  };
+
+  const saveGradeVisibility = async () => {
+    setBusy(true);
+    try { await setDoc(doc(db, 'platform_settings', 'grade_visibility'), { enabledGrades, updatedAt: new Date().toISOString() }, { merge: true }); setMessage('تم حفظ الصفوف الظاهرة للطلاب.'); }
+    catch (e:any) { setMessage(`تعذر حفظ إعدادات الصفوف: ${e.message}`); }
+    finally { setBusy(false); }
+  };
 
   const parsedCounts = useMemo(() => {
     const chapters = parsed?.chapters || [];
@@ -182,9 +274,42 @@ export const AdminLearningManager: React.FC = () => {
       </div>
     </div>
     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-      {([{id:'import',label:'استيراد JSON',icon:FileJson},{id:'exams',label:'إدارة الامتحانات',icon:ClipboardList},{id:'reports',label:'نتائج الطلاب',icon:BarChart3},{id:'cleanup',label:'تنظيف المحتوى',icon:Trash2}] as const).map(item=><button key={item.id} onClick={()=>setTab(item.id)} className={`rounded-2xl px-3 py-3 text-sm font-black flex items-center justify-center gap-2 border transition ${tab===item.id?'bg-slate-900 text-white border-slate-900 shadow-lg':'bg-white text-slate-700 border-slate-200 hover:border-emerald-400'}`}><item.icon size={18}/>{item.label}</button>)}
+      {([{id:'content',label:'إضافة شرح وأسئلة',icon:BookOpen},{id:'import',label:'استيراد JSON',icon:FileJson},{id:'exams',label:'إدارة الامتحانات',icon:ClipboardList},{id:'reports',label:'نتائج الطلاب',icon:BarChart3},{id:'visitors',label:'الزوار',icon:Eye},{id:'grades',label:'إعدادات الصفوف',icon:Settings2},{id:'cleanup',label:'تنظيف المحتوى',icon:Trash2}] as const).map(item=><button key={item.id} onClick={()=>setTab(item.id)} className={`rounded-2xl px-3 py-3 text-sm font-black flex items-center justify-center gap-2 border transition ${tab===item.id?'bg-slate-900 text-white border-slate-900 shadow-lg':'bg-white text-slate-700 border-slate-200 hover:border-emerald-400'}`}><item.icon size={18}/>{item.label}</button>)}
     </div>
     {message && <div className="rounded-2xl bg-sky-50 border border-sky-200 text-sky-900 p-4 text-sm font-bold">{message}</div>}
+
+    {tab==='content' && <div className="space-y-4">
+      <div className="rounded-3xl bg-white border border-slate-200 p-4 sm:p-6 space-y-3 shadow-sm">
+        <h3 className="text-xl font-black text-slate-900">{editingLessonId ? 'تعديل الدرس' : 'إضافة شرح جديد'}</h3>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <select value={lessonGrade} onChange={e=>{const g=e.target.value as GradeId;setLessonGrade(g);setLessonSubject(SUBJECTS[g][0].id)}} className="rounded-xl border p-3">{GRADES_DATA.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select>
+          <select value={lessonSubject} onChange={e=>setLessonSubject(e.target.value)} className="rounded-xl border p-3">{SUBJECTS[lessonGrade].map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select>
+        </div>
+        <input value={lessonChapter} onChange={e=>setLessonChapter(e.target.value)} placeholder="اسم الفصل" className="w-full rounded-xl border p-3"/>
+        <input value={lessonTitle} onChange={e=>setLessonTitle(e.target.value)} placeholder="عنوان الدرس" className="w-full rounded-xl border p-3"/>
+        <textarea value={lessonIntro} onChange={e=>setLessonIntro(e.target.value)} placeholder="مقدمة الدرس (اختياري)" className="w-full rounded-xl border p-3 min-h-20"/>
+        <textarea value={lessonBody} onChange={e=>setLessonBody(e.target.value)} placeholder="اكتب الشرح هنا..." className="w-full rounded-xl border p-3 min-h-36"/>
+        <textarea value={lessonSummary} onChange={e=>setLessonSummary(e.target.value)} placeholder="الخلاصة (اختياري)" className="w-full rounded-xl border p-3 min-h-20"/>
+        <input value={lessonImage} onChange={e=>setLessonImage(e.target.value)} placeholder="رابط صورة (اختياري)" className="w-full rounded-xl border p-3"/>
+        <input value={lessonAudio} onChange={e=>setLessonAudio(e.target.value)} placeholder="رابط صوت (اختياري)" className="w-full rounded-xl border p-3"/>
+        <div className="flex gap-2"><button disabled={busy} onClick={saveLesson} className="flex-1 rounded-xl bg-emerald-700 text-white p-3 font-black flex justify-center items-center gap-2"><Save size={18}/> {editingLessonId ? 'حفظ التعديلات' : 'حفظ الدرس'}</button>{editingLessonId && <button onClick={()=>{setEditingLessonId(null);setLessonTitle('');setLessonBody('')}} className="rounded-xl bg-slate-100 px-4 font-bold">إلغاء</button>}</div>
+      </div>
+      <div className="rounded-3xl bg-white border border-slate-200 p-4 sm:p-6 space-y-3">
+        <h3 className="text-xl font-black">{editingQuestionId ? 'تعديل السؤال' : 'إضافة سؤال يدوي'}</h3>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3"><select value={questionType} onChange={e=>setQuestionType(e.target.value as Question['questionType'])} className="rounded-xl border p-3"><option value="multiple_choice">اختيارات</option><option value="true_false">صح أو خطأ</option><option value="fill_blank">املأ الفراغ</option><option value="definition">تعريف</option><option value="reasoning">تعليل</option><option value="short_answer">سؤال قصير</option></select><input value={questionChapter} onChange={e=>setQuestionChapter(e.target.value)} placeholder="الفصل" className="rounded-xl border p-3"/></div>
+        <textarea value={questionText} onChange={e=>setQuestionText(e.target.value)} placeholder="نص السؤال" className="w-full rounded-xl border p-3 min-h-20"/>
+        {questionType==='multiple_choice' && <textarea value={questionOptions} onChange={e=>setQuestionOptions(e.target.value)} placeholder="الخيارات: كل خيار بسطر مستقل" className="w-full rounded-xl border p-3 min-h-24"/>}
+        <input value={questionAnswer} onChange={e=>setQuestionAnswer(e.target.value)} placeholder="الإجابة الصحيحة (في الاختيارات اكتبها كما هي)" className="w-full rounded-xl border p-3"/>
+        <label className="flex items-center gap-2 text-sm font-bold"><input type="checkbox" checked={questionVip} onChange={e=>setQuestionVip(e.target.checked)}/> سؤال VIP</label>
+        <div className="flex gap-2"><button onClick={saveManualQuestion} className="flex-1 rounded-xl bg-slate-900 text-white p-3 font-black"><PlusCircle className="inline ml-2" size={18}/> {editingQuestionId ? 'حفظ تعديل السؤال' : 'إضافة السؤال'}</button>{editingQuestionId && <button onClick={()=>{setEditingQuestionId(null);setQuestionText('');setQuestionAnswer('')}} className="rounded-xl bg-slate-100 px-4 font-bold">إلغاء</button>}</div>
+      </div>
+      <div className="rounded-3xl bg-white border border-slate-200 p-4 space-y-2"><h3 className="font-black text-lg">الدروس المضافة ({lessons.length})</h3>{lessons.map(l=><div key={l.id} className="flex items-center justify-between gap-2 border rounded-xl p-3"><div className="min-w-0"><b className="block truncate">{l.title}</b><small className="text-slate-500">{l.gradeName} • {l.subjectName} • {l.chapterTitle}</small></div><div className="flex gap-1"><button onClick={()=>editLesson(l)} className="rounded-lg bg-sky-50 text-sky-700 p-2" title="تعديل الدرس"><Edit3 size={18}/></button><button onClick={()=>removeLesson(l.id)} className="rounded-lg bg-rose-50 text-rose-700 p-2" title="حذف الدرس"><Trash2 size={18}/></button></div></div>)}</div>
+      <div className="rounded-3xl bg-white border border-slate-200 p-4 space-y-2"><h3 className="font-black text-lg">حذف الأسئلة القديمة ({questions.length})</h3>{questions.slice(0,80).map(q=><div key={q.id} className="flex items-center justify-between gap-2 border rounded-xl p-2"><span className="text-sm line-clamp-2">{q.questionText}</span><div className="flex gap-1 shrink-0"><button onClick={()=>{setEditingQuestionId(q.id);setLessonGrade(q.gradeId);setLessonSubject(q.subjectId);setQuestionChapter(q.chapter||'');setQuestionText(q.questionText);setQuestionAnswer(q.correctAnswerValue||q.answerText||'');setQuestionOptions((q.options||[]).join('\n'));setQuestionType(q.questionType||'multiple_choice');setQuestionVip(q.isVipOnly);window.scrollTo({top:0,behavior:'smooth'})}} className="rounded-lg bg-sky-50 text-sky-700 p-2" title="تعديل السؤال"><Edit3 size={16}/></button><button onClick={()=>deleteQuestion(q.id)} className="rounded-lg bg-rose-50 text-rose-700 p-2" title="حذف السؤال"><Trash2 size={16}/></button></div></div>)}</div>
+    </div>}
+
+    {tab==='visitors' && <div className="rounded-3xl bg-white border border-slate-200 p-4 sm:p-6 space-y-3"><div className="flex items-center justify-between"><h3 className="text-xl font-black">سجل زيارات المنصة</h3><span className="rounded-full bg-emerald-50 text-emerald-800 px-3 py-1 text-sm font-black">{visitors.length} زيارة مسجلة</span></div><p className="text-sm text-slate-500">نسجل صفحة الصف التي فتحها الزائر ووقت الزيارة فقط، ولا نجمع اسمه أو رقم هاتفه.</p>{visitors.length===0?<p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">لا توجد زيارات مسجلة بعد.</p>:visitors.slice(0,100).map(v=><div key={v.id} className="flex items-center justify-between gap-2 rounded-xl border p-3"><div><b>{v.gradeName || v.gradeId || 'زيارة عامة'}</b><div className="text-xs text-slate-500">{v.page || 'زيارة'} </div></div><time className="text-xs text-slate-500">{v.visitedAt ? new Date(v.visitedAt).toLocaleString('ar-IQ') : ''}</time></div>)}</div>}
+
+    {tab==='grades' && <div className="rounded-3xl bg-white border border-slate-200 p-4 sm:p-6 space-y-4"><h3 className="text-xl font-black">الصفوف الظاهرة للطلاب</h3><p className="text-sm text-slate-600">أخفِ الصفوف التي لا تريد نشرها حالياً. هذا لا يحذف بياناتها.</p>{GRADES_DATA.map(g=><label key={g.id} className="flex items-center justify-between rounded-xl border p-3"><span className="font-bold">{g.name}</span><input type="checkbox" checked={enabledGrades.includes(g.id)} onChange={e=>setEnabledGrades(old=>e.target.checked?[...old,g.id]:old.filter(x=>x!==g.id))} className="h-5 w-5 accent-emerald-600"/></label>)}<button disabled={busy} onClick={saveGradeVisibility} className="w-full rounded-xl bg-emerald-700 text-white p-3 font-black">حفظ إعدادات الصفوف</button></div>}
 
     {tab==='import' && <div className="rounded-3xl bg-white border border-slate-200 p-4 sm:p-6 space-y-4 shadow-sm">
       <div><h3 className="text-xl font-black text-slate-900">استيراد منهج من ملف JSON</h3><p className="text-sm text-slate-500 mt-1">ارفع ملفاً يحتوي الصف والمادة والفصول والدروس والأسئلة والامتحانات.</p></div>

@@ -615,178 +615,11 @@ export const ALL_IRAQI_OFFICIAL_SUBJECTS: Subject[] = [
 
 
 
-const DEFAULT_EXTRA_QUESTIONS: Question[] = [
-  // Islamic Grade 5
-  {
-    id: 'q-isl5-1',
-    gradeId: 'grade-5',
-    subjectId: 'isl-5',
-    chapter: 'الوحدة الأولى: القرآن الكريم والعقيدة',
-    lessonName: 'سورة البلد وتفسيرها',
-    questionText: 'ما المعنى الإجمالي لقوله تعالى: ﴿لا أُقْسِمُ بِهَذَا الْبَلَدِ * وَأَنْتَ حِلٌّ بِهَذَا الْبَلَدِ﴾؟',
-    answerText: 'يقسم الله عز وجل بمكة المكرمة البلد الحرام تشريفاً وتعظيماً لها، وبياناً لفضل ومكانة النبي محمد (صلى الله عليه وآله وسلم) فيها.',
-    difficulty: 'medium',
-    isVipOnly: false,
-    options: ['يقسم بمكة المكرمة تشريفاً للنبي (ص)', 'يقسم بمدينة القدس الشريف', 'يقسم بجبل الطور', 'يقسم بالبحر المحيط'],
-    correctAnswerIndex: 0,
-    explanation: 'سورة البلد مكية، والمقصود بالبلد هو مكة المكرمة زادها الله شرفاً.',
-  },
-  {
-    id: 'q-isl5-2',
-    gradeId: 'grade-5',
-    subjectId: 'isl-5',
-    chapter: 'الوحدة الثانية: الحديث النبوي الشريف والأخلاق',
-    lessonName: 'صلة الرحم وبر الأهل',
-    questionText: 'ما هو الأجر العظيم الذي يناله المسلم الواصل لرحمه كما ورد في الحديث الشريف؟',
-    answerText: 'يبسط الله تعالى له في رزقه، ويبارك له في عمره وأثره في الدنيا والآخرة.',
-    difficulty: 'easy',
-    isVipOnly: false,
-  },
-  {
-    id: 'q-isl5-3',
-    gradeId: 'grade-5',
-    subjectId: 'isl-5',
-    chapter: 'الوحدة الثالثة: السيرة النبوية العطرة',
-    lessonName: 'معركة بدر الكبرى',
-    questionText: 'في أي سنة هجرية وقعت معركة بدر الكبرى؟ وما كانت نتيجتها؟',
-    answerText: 'وقعت في السنة الثانية للهجرة (2 هـ) في شهر رمضان المبارك، وانتصر فيها المسلمون نصراً مؤزراً على مشركي قريش.',
-    difficulty: 'medium',
-    isVipOnly: false,
-  },
-
-
-  // English Grade 5
-  {
-    id: 'q-eng5-1',
-    gradeId: 'grade-5',
-    subjectId: 'eng-5',
-    chapter: 'Unit 1: Countries & Nationalities',
-    lessonName: 'Where are you from?',
-    questionText: 'Choose the correct nationality: "Peter is from England. He is _______."',
-    answerText: 'English (إنجليزي)',
-    difficulty: 'easy',
-    isVipOnly: false,
-    options: ['English', 'Englandish', 'Englander', 'Englese'],
-    correctAnswerIndex: 0,
-    explanation: 'The nationality for someone from England is English.',
-  },
-  {
-    id: 'q-eng5-2',
-    gradeId: 'grade-5',
-    subjectId: 'eng-5',
-    chapter: 'Unit 2: Animals and Nature',
-    lessonName: 'Animal Habitats',
-    questionText: 'Which animal is friendly, intelligent and lives in the sea?',
-    answerText: 'The Dolphin (الدولفين)',
-    difficulty: 'easy',
-    isVipOnly: false,
-    options: ['Dolphin', 'Lion', 'Eagle', 'Snake'],
-    correctAnswerIndex: 0,
-  },
-  {
-    id: 'q-eng5-3',
-    gradeId: 'grade-5',
-    subjectId: 'eng-5',
-    chapter: 'Unit 6: Jobs and Workplaces',
-    lessonName: 'Professions',
-    questionText: 'Complete the sentence: "An IT Programmer works in an _______."',
-    answerText: 'office (مكتب برمجة)',
-    difficulty: 'medium',
-    isVipOnly: false,
-    options: ['office', 'oil refinery', 'hospital', 'farm'],
-    correctAnswerIndex: 0,
-  },
-
-
-  // English Grade 2
-  {
-    id: 'q-eng2-1',
-    gradeId: 'grade-2',
-    subjectId: 'eng-2',
-    chapter: 'Unit 1: Colors & School',
-    lessonName: 'Primary Colors',
-    questionText: 'What color is the sun? اختر لون الشمس بالإنجليزية:',
-    answerText: 'Yellow (أصفر ☀️)',
-    difficulty: 'easy',
-    isVipOnly: false,
-    options: ['Yellow', 'Blue', 'Green', 'Black'],
-    correctAnswerIndex: 0,
-  },
-  {
-    id: 'q-eng2-2',
-    gradeId: 'grade-2',
-    subjectId: 'eng-2',
-    chapter: 'Unit 2: Animals',
-    lessonName: 'Pets and Animals',
-    questionText: 'What is the English word for (قِطَّة)?',
-    answerText: 'Cat (قِطَّة 🐱)',
-    difficulty: 'easy',
-    isVipOnly: false,
-    options: ['Cat', 'Dog', 'Bird', 'Fish'],
-    correctAnswerIndex: 0,
-  },
-
-
-  // English Grade 3
-  {
-    id: 'q-eng3-1',
-    gradeId: 'grade-3',
-    subjectId: 'eng-3',
-    chapter: 'Unit 1: Numbers & Alphabet',
-    lessonName: 'Counting 1 to 20',
-    questionText: 'What comes after fourteen (14)? ما هو العدد الذي يلي 14؟',
-    answerText: 'Fifteen (15)',
-    difficulty: 'easy',
-    isVipOnly: false,
-    options: ['Fifteen (15)', 'Twelve (12)', 'Sixteen (16)', 'Twenty (20)'],
-    correctAnswerIndex: 0,
-  },
-  {
-    id: 'q-eng3-2',
-    gradeId: 'grade-3',
-    subjectId: 'eng-3',
-    chapter: 'Unit 3: Food & Drink',
-    lessonName: 'Healthy Food',
-    questionText: 'What is the English word for (حَلِيب)?',
-    answerText: 'Milk (حليب 🥛)',
-    difficulty: 'easy',
-    isVipOnly: false,
-    options: ['Milk', 'Water', 'Tea', 'Juice'],
-    correctAnswerIndex: 0,
-  },
-
-
-  // Islamic Grade 2
-  {
-    id: 'q-isl2-1',
-    gradeId: 'grade-2',
-    subjectId: 'isl-2',
-    chapter: 'الوحدة الأولى: القرآن الكريم والآداب',
-    lessonName: 'سورة الفيل المباركة',
-    questionText: 'من هو قائد الجيش الذي أراد هدم الكعبة المشرفة وحماها الله تعالى بطير أبابيل؟',
-    answerText: 'أبرهة الحبشي وجيشه وأصحابه أصحاب الفيل.',
-    difficulty: 'easy',
-    isVipOnly: false,
-  },
-
-
-  // Islamic Grade 3
-  {
-    id: 'q-isl3-1',
-    gradeId: 'grade-3',
-    subjectId: 'isl-3',
-    chapter: 'الوحدة الأولى: السور والآيات الكريمة',
-    lessonName: 'سورة القدر المباركة',
-    questionText: 'في أي ليلة مباركة نزل القرآن الكريم على نبينا محمد (ص)؟',
-    answerText: 'في ليلة القدر المباركة في شهر رمضان العظيم.',
-    difficulty: 'easy',
-    isVipOnly: false,
-  },
-];
+const DEFAULT_EXTRA_QUESTIONS: Question[] = []; // المحتوى القديم حُذف؛ يتم تحميل الجديد من بنك الأدمن فقط.
 
 
 interface GradePortalProps {
-  onStartQuiz: (subject: Subject, questions: Question[]) => void;
+  onStartQuiz: (subject: Subject, questions: Question[], examInfo?: { id: string; title: string; durationMinutes?: number }) => void;
   onOpenSearch: () => void;
   onOpenUpgradeModal: () => void;
   adminInspectingGradeId?: GradeId | null;
@@ -1134,6 +967,8 @@ const SELF_CONTAINED_ENGLISH_LETTERS: SelfEnglishLetter[] = [
   { u: 'Z', l: 'z', w: 'Zebra', ar: 'حمار وحشي', em: '🦓', pr: 'زيبرا' },
 ];
 
+type PublishedExam = { id: string; title: string; description?: string; gradeId: GradeId; subjectId: string; questionIds: string[]; questionCount: number; durationMinutes: number; isPublished: boolean; isVipOnly: boolean };
+
 export const GradePortal: React.FC<GradePortalProps> = ({
   onStartQuiz,
   onOpenSearch,
@@ -1180,6 +1015,22 @@ export const GradePortal: React.FC<GradePortalProps> = ({
     gradeSubjects[0]?.id || ''
   );
   const [activeTab, setActiveTab] = useState<'qa' | 'exams' | 'curriculum'>(guestGradeId && !currentStudent ? 'curriculum' : 'qa');
+  const [publishedExams, setPublishedExams] = useState<PublishedExam[]>([]);
+  const [curriculumLessons, setCurriculumLessons] = useState<any[]>([]);
+
+  useEffect(() => {
+    const unsub = onSnapshot(collection(db, 'curriculum_lessons'), snap => {
+      setCurriculumLessons(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    }, error => console.warn('Curriculum lessons sync:', error));
+    return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    const unsub = onSnapshot(collection(db, 'managed_exams'), snap => {
+      setPublishedExams(snap.docs.map(d => ({ id: d.id, ...d.data() } as PublishedExam)));
+    }, error => console.warn('Managed exams sync:', error));
+    return () => unsub();
+  }, []);
 
   // حفظ خطوات التصفح حتى زر الرجوع في الموبايل يرجع خطوة داخل المنصة.
   const skipNextHistoryPush = useRef(false);
@@ -1702,8 +1553,8 @@ export const GradePortal: React.FC<GradePortalProps> = ({
                 }}
                 className={`min-w-0 min-h-[132px] p-3 sm:p-4 rounded-2xl sm:rounded-3xl border-2 text-right transition-all flex flex-col justify-between cursor-pointer ${
                   isSelected
-                    ? 'border-emerald-500 bg-gradient-to-br from-emerald-50 to-cyan-50 shadow-md ring-2 ring-emerald-200'
-                    : 'border-slate-200 bg-gradient-to-br from-white to-slate-50 hover:border-emerald-300 hover:shadow-md'
+                    ? `border-emerald-500 bg-gradient-to-br ${gradeInfo?.bgColor || 'from-emerald-50 to-cyan-50'} shadow-md ring-2 ring-emerald-200`
+                    : `border-slate-200 bg-gradient-to-br ${gradeInfo?.bgColor || 'from-white to-slate-50'} hover:border-emerald-400 hover:shadow-md`
                 }`} 
               >
                 <div>
@@ -2595,6 +2446,19 @@ export const GradePortal: React.FC<GradePortalProps> = ({
           {/* Tab 2: قسم الامتحانات والاختبارات المطولة النموذجية */}
           {activeTab === 'exams' && (
             <div className="space-y-6 pt-2">
+              {publishedExams.filter(exam => exam.isPublished && exam.gradeId === currentGradeId && exam.subjectId === selectedSubject.id).length > 0 && (
+                <section className="rounded-3xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-white p-4 sm:p-6 space-y-3">
+                  <div><h3 className="text-xl font-black text-emerald-950">امتحانات أعدّها المدرّس</h3><p className="text-sm text-emerald-800 mt-1">امتحانات منشورة من لوحة إدارة المتفوق</p></div>
+                  {publishedExams.filter(exam => exam.isPublished && exam.gradeId === currentGradeId && exam.subjectId === selectedSubject.id).map(exam => {
+                    const locked = exam.isVipOnly && currentStudent?.subscription !== 'paid' && !isAdmin;
+                    const examQuestions = exam.questionIds.map(id => allQuestions.find(q => q.id === id)).filter((q): q is Question => Boolean(q));
+                    return <div key={exam.id} className="rounded-2xl bg-white border border-emerald-100 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div><div className="font-black text-slate-900">{exam.title} {exam.isVipOnly && <span className="text-amber-600">👑 VIP</span>}</div><p className="text-xs text-slate-500 mt-1">{exam.questionCount || examQuestions.length} سؤال • {exam.durationMinutes || 30} دقيقة</p>{exam.description && <p className="text-sm text-slate-600 mt-1">{exam.description}</p>}</div>
+                      {locked ? <button onClick={onOpenUpgradeModal} className="rounded-xl bg-amber-500 px-4 py-2 text-sm font-black text-amber-950">فتح VIP</button> : <button disabled={!examQuestions.length || (!currentStudent && !isAdmin)} onClick={() => onStartQuiz(selectedSubject, examQuestions, { id: exam.id, title: exam.title, durationMinutes: exam.durationMinutes })} className="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-black text-white disabled:opacity-40">ابدأ الامتحان</button>}
+                    </div>;
+                  })}
+                </section>
+              )}
               {/* الامتحان الشامل المطول الذهبي */}
               <div className="p-6 rounded-3xl bg-gradient-to-r from-amber-500 via-amber-600 to-yellow-600 text-white shadow-xl shadow-amber-600/15 space-y-4">
                 <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-right">
@@ -2718,7 +2582,17 @@ export const GradePortal: React.FC<GradePortalProps> = ({
 
 
           {activeTab === 'curriculum' && (
-            <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200 text-slate-700 text-xs sm:text-sm leading-relaxed space-y-3 text-right">
+            <div className="space-y-4">
+              {curriculumLessons.filter(lesson => lesson.gradeId === currentGradeId && lesson.subjectId === selectedSubject.id).sort((a,b)=>(a.order||0)-(b.order||0)).map(lesson => (
+                <article key={lesson.id} className="rounded-3xl border border-sky-200 bg-gradient-to-br from-sky-50 to-white p-4 sm:p-6 shadow-sm space-y-3 text-right">
+                  <div className="flex flex-wrap items-center justify-between gap-2"><span className="rounded-full bg-sky-100 text-sky-900 px-3 py-1 text-xs font-black">{lesson.chapterTitle || 'المنهج'}</span><span className="text-xs text-slate-500">{lesson.gradeName || gradeInfo?.name}</span></div>
+                  <h4 className="text-xl sm:text-2xl font-black text-slate-950">{lesson.title}</h4>
+                  {lesson.explanation?.intro && <p className="text-base leading-8 font-semibold text-slate-700">{lesson.explanation.intro}</p>}
+                  {(lesson.explanation?.sections || []).map((section:any,index:number)=><div key={index} className="rounded-2xl bg-white border border-slate-200 p-4 space-y-2"><h5 className="text-lg font-black text-sky-900">{section.heading}</h5><p className="text-base leading-8 text-slate-800 whitespace-pre-wrap">{section.body}</p>{section.imageUrl && <img src={section.imageUrl} alt={section.heading || lesson.title} className="w-full rounded-xl object-contain max-h-[520px]"/>}{section.audioUrl && <audio controls className="w-full" src={section.audioUrl}/>}</div>)}
+                  {lesson.explanation?.summary && <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4"><h5 className="font-black text-emerald-900 mb-1">الخلاصة</h5><p className="text-base leading-8 text-emerald-950">{lesson.explanation.summary}</p></div>}
+                </article>
+              ))}
+              <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200 text-slate-700 text-sm leading-relaxed space-y-3 text-right">
               <h4 className="font-black text-slate-900 text-base">
                 مفردات ومنهاج {selectedSubject.name} - {gradeInfo?.name}
               </h4>
@@ -2727,6 +2601,7 @@ export const GradePortal: React.FC<GradePortalProps> = ({
               </p>
               <div className="p-4 rounded-xl bg-white border border-slate-200 font-medium">
                 💡 <strong>نصيحة للمتفوق:</strong> يمكنك الاستماع للنطق الصوتي للأشعار والآيات الكريمة والأسئلة لترسيخ المعلومات قبل خوض الامتحان المطول للحصول على وسام التفوق الذهبي.
+              </div>
               </div>
             </div>
           )}

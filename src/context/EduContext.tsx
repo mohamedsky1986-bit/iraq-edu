@@ -1304,16 +1304,8 @@ const EXTRA_CURRICULUM_QUESTIONS: Question[] = [
   },
 ];
 
-const ALL_CURRICULUM_QUESTIONS: Question[] = (() => {
-  const map = new Map<string, Question>();
-  for (const q of INITIAL_QUESTIONS) {
-    map.set(q.id, q);
-  }
-  for (const q of EXTRA_CURRICULUM_QUESTIONS) {
-    map.set(q.id, q);
-  }
-  return Array.from(map.values());
-})();
+// يبدأ بنك المحتوى فارغاً؛ يضيف الأدمن المنهج الجديد عبر JSON أو لوحة الإدارة.
+const ALL_CURRICULUM_QUESTIONS: Question[] = [];
 
 interface EduContextType {
   currentStudent: Student | null;
@@ -1377,6 +1369,9 @@ interface EduContextType {
     percentage: number;
     passed: boolean;
     stars: number;
+    examId?: string;
+    examTitle?: string;
+    questionResults?: QuizAttempt['questionResults'];
   }) => QuizAttempt;
 
   toggleSound: () => void;
@@ -1386,9 +1381,9 @@ const EduContext = createContext<EduContextType | undefined>(undefined);
 
 const STORAGE_KEYS = {
   STUDENTS: 'iraq_edu_students_v2',
-  QUESTIONS: 'iraq_edu_questions_v6',
+  QUESTIONS: 'iraq_edu_questions_v7_clean',
   SUBJECTS: 'iraq_edu_subjects_v4',
-  ATTEMPTS: 'iraq_edu_quiz_attempts_v2',
+  ATTEMPTS: 'iraq_edu_quiz_attempts_v3_clean',
   ADMIN_USER: 'iraq_edu_admin_user_v2',
   ADMIN_PASS: 'iraq_edu_admin_pass_v2',
   ACTIVE_STUDENT: 'iraq_edu_active_student_v2',
@@ -1444,19 +1439,14 @@ export const EduProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   });
 
-  // Always initialize with full curriculum questions
+  // بنك جديد فارغ: لا نعيد تحميل الأسئلة التجريبية القديمة من المتصفح.
   const [questions, setQuestions] = useState<Question[]>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.QUESTIONS);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length >= ALL_CURRICULUM_QUESTIONS.length) {
-          return parsed;
-        }
-      }
-      return ALL_CURRICULUM_QUESTIONS;
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed) ? parsed : [];
     } catch {
-      return ALL_CURRICULUM_QUESTIONS;
+      return [];
     }
   });
 
@@ -1582,28 +1572,17 @@ export const EduProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     try {
       const unsubscribe = onSnapshot(collection(db, 'questions'), (snapshot) => {
-        if (!snapshot.empty) {
-          const remoteQuestions = snapshot.docs.map((docSnap) => ({
-            id: docSnap.id,
-            ...docSnap.data(),
-          })) as Question[];
-
-          // Merge custom questions with default curriculum questions so no subject is ever 0:
-          const merged = [...remoteQuestions];
-          for (const q of ALL_CURRICULUM_QUESTIONS) {
-            if (!merged.some((m) => m.id === q.id)) {
-              merged.push(q);
-            }
-          }
-          setQuestions(merged);
-        } else {
-          setQuestions(ALL_CURRICULUM_QUESTIONS);
-        }
+        const remoteQuestions = snapshot.docs.map((docSnap) => ({
+          id: docSnap.id,
+          ...docSnap.data(),
+        })) as Question[];
+        // لا ندمج أي بنك قديم تلقائياً؛ المصدر هو محتوى الأدمن الحالي فقط.
+        setQuestions(remoteQuestions);
       });
       return () => unsubscribe();
     } catch (err) {
       console.warn('Firebase questions sync note:', err);
-      setQuestions(ALL_CURRICULUM_QUESTIONS);
+      setQuestions([]);
     }
   }, []);
 
@@ -1627,13 +1606,11 @@ export const EduProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     try {
       const unsubscribe = onSnapshot(collection(db, 'quiz_attempts'), (snapshot) => {
-        if (!snapshot.empty) {
-          const remoteAttempts = snapshot.docs.map((docSnap) => ({
-            id: docSnap.id,
-            ...docSnap.data(),
-          })) as QuizAttempt[];
-          setQuizAttempts(remoteAttempts);
-        }
+        const remoteAttempts = snapshot.docs.map((docSnap) => ({
+          id: docSnap.id,
+          ...docSnap.data(),
+        })) as QuizAttempt[];
+        setQuizAttempts(remoteAttempts);
       });
       return () => unsubscribe();
     } catch (err) {
@@ -2149,6 +2126,9 @@ export const EduProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     percentage: number;
     passed: boolean;
     stars: number;
+    examId?: string;
+    examTitle?: string;
+    questionResults?: QuizAttempt['questionResults'];
   }): QuizAttempt => {
     const newAttempt: QuizAttempt = {
       ...attemptData,

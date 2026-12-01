@@ -49,6 +49,10 @@ export interface Question {
   difficulty: 'easy' | 'medium' | 'hard';
   tags: string[];
   audioVoiceNote?: string;
+  questionType?: 'multiple_choice' | 'true_false' | 'fill_blank' | 'definition' | 'reasoning' | 'short_answer';
+  correctAnswerValue?: string;
+  chapterId?: string;
+  lessonId?: string;
 }
 
 export interface Student {
@@ -129,6 +133,9 @@ export interface QuizAttempt {
   passed: boolean;
   stars: number;
   date: string;
+  examId?: string;
+  examTitle?: string;
+  questionResults?: { questionId: string; questionText: string; chapter: string; lessonName: string; selectedAnswer: string; correctAnswer: string; isCorrect: boolean }[];
 }
 
 export interface ScienceTopicItem {

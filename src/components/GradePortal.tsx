@@ -1981,7 +1981,7 @@ export const GradePortal: React.FC<GradePortalProps> = ({
 
 
             return (
-              <div className="bg-slate-950 text-white rounded-3xl p-3 sm:p-5 shadow-md border border-slate-800 space-y-4 text-right w-full">
+              <div className="-mx-3 sm:mx-0 w-[calc(100%+1.5rem)] sm:w-full bg-slate-950 text-white rounded-none sm:rounded-3xl p-0 sm:p-5 shadow-md border-y sm:border border-slate-800 space-y-4 text-right overflow-hidden">
                 <div className="flex items-center justify-between pb-3 border-b border-slate-800">
                   <div className="flex items-center gap-2.5">
                     <span className="text-2xl p-1.5 rounded-xl bg-rose-600 text-white shadow-xs">🎬</span>
@@ -2000,16 +2000,16 @@ export const GradePortal: React.FC<GradePortalProps> = ({
                 </div>
 
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 gap-3 sm:gap-4">
                                     {subjectVideos.map((vd: any, idx: number) => {
                     const isVideoVip = vd.isVipOnly === true;
                     const isLockedForStudent = isVideoVip && !isAdmin && currentStudent?.subscription !== 'paid';
 
                     return (
-                      <div key={idx} className="bg-slate-900 rounded-3xl p-3 sm:p-4 border border-slate-800 space-y-3 w-full">
+                      <div key={vd.id || idx} className="bg-slate-900 rounded-none sm:rounded-2xl p-0 sm:p-3 border-y sm:border border-slate-800 space-y-3 w-full">
                         {/* مشغل الفيديو بنسبة 16:9 الهندسية الدقيقة بدون أي حواف سوداء من الأعلى أو الأسفل */}
                         <div
-                          className="relative w-full rounded-2xl overflow-hidden bg-black shadow-2xl"
+                          className="relative w-full rounded-none sm:rounded-xl overflow-hidden bg-black shadow-2xl" 
                           style={{ paddingTop: '56.25%' }}
                         >
                           {isLockedForStudent ? (
@@ -2042,7 +2042,7 @@ export const GradePortal: React.FC<GradePortalProps> = ({
                         </div>
 
                         {/* معلومات الفيديو والتحكم */}
-                        <div className="flex items-center justify-between pt-1">
+                        <div className="flex items-center justify-between pt-2 px-3 sm:px-1">
                           <div className="flex items-center gap-2">
                             <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-rose-950 text-rose-300 border border-rose-800">
                               {vd.chapter || 'درس مرئي'}
@@ -2058,7 +2058,7 @@ export const GradePortal: React.FC<GradePortalProps> = ({
                           </span>
                         </div>
 
-                        <h5 className="font-black text-xs sm:text-sm text-slate-100 leading-snug text-right">
+                        <h5 className="font-black text-xs sm:text-sm text-slate-100 leading-snug text-right px-3 sm:px-1">
                           {vd.title}
                         </h5>
 
@@ -2073,6 +2073,28 @@ export const GradePortal: React.FC<GradePortalProps> = ({
                               className="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-bold shadow-xs cursor-pointer flex items-center gap-1"
                             >
                               ✏️ تعديل هذا الفيديو
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (!window.confirm('هل تريد حذف هذا الفيديو نهائياً من المنصة؟')) return;
+                                try {
+                                  const { deleteDoc, doc } = await import('firebase/firestore');
+                                  await deleteDoc(doc(db, 'videos', vd.id));
+                                  const updatedVideos = platformVideos.filter((item: any) => item.id !== vd.id);
+                                  setPlatformVideos(updatedVideos);
+                                  try {
+                                    localStorage.setItem('iraq_edu_admin_custom_videos_v1', JSON.stringify(updatedVideos));
+                                  } catch {}
+                                  playClickSound();
+                                } catch (error) {
+                                  console.error('تعذر حذف الفيديو:', error);
+                                  alert('تعذر حذف الفيديو. تحقق من صلاحيات Firestore ثم حاول مرة أخرى.');
+                                }
+                              }}
+                              className="px-3 py-1 rounded-lg bg-rose-700 hover:bg-rose-600 text-white text-[11px] font-bold shadow-xs cursor-pointer"
+                            >
+                              🗑️ حذف
                             </button>
                           </div>
                         )}

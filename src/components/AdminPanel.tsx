@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useEdu } from '../context/EduContext';
 import { db } from '../firebase';
 import { collection, onSnapshot, doc, setDoc, deleteDoc } from 'firebase/firestore';
@@ -251,6 +251,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onInspectGrade }) => {
   const [newVidUrl, setNewVidUrl] = useState('');
   const [newVidChapter, setNewVidChapter] = useState('الفصل الأول');
   const [newVidIsVip, setNewVidIsVip] = useState(false);
+  const [editingVideoId, setEditingVideoId] = useState<string | null>(null);
 
 
   // إدارة تعليقات وآراء الطلبة والزوار المتزامنة سحابياً
@@ -360,7 +361,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onInspectGrade }) => {
     const subjectsForGrade = OFFICIAL_IRAQI_SUBJECTS[newVidGrade] || [];
     const targetSub = subjectsForGrade.find((s) => s.id === newVidSubjectId);
     const newVid: CustomVideo = {
-      id: `vid-${Date.now()}`,
+      id: editingVideoId || `vid-${Date.now()}`,
       gradeId: newVidGrade,
       subjectId: newVidSubjectId,
       subjectName: targetSub ? targetSub.name : 'المنهج العام',
@@ -369,7 +370,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onInspectGrade }) => {
       chapter: newVidChapter.trim() || 'الفصل الأول',
       isVipOnly: newVidIsVip,
     };
-    const updated = [newVid, ...videosList];
+    const updated = editingVideoId
+      ? videosList.map((video) => video.id === editingVideoId ? newVid : video)
+      : [newVid, ...videosList];
     setVideosList(updated);
     try {
       localStorage.setItem(STORAGE_KEYS.CUSTOM_VIDEOS, JSON.stringify(updated));
@@ -382,7 +385,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onInspectGrade }) => {
     playCorrectSound();
     setNewVidTitle('');
     setNewVidUrl('');
-    alert('تمت إضافة الفيديو بنجاح وحفظه سحابياً ليظهر لجميع الطلاب فوراً ✓');
+    setNewVidChapter('الفصل الأول');
+    setNewVidIsVip(false);
+    setEditingVideoId(null);
+    alert(editingVideoId ? 'تم تحديث الفيديو وحفظ التعديلات سحابياً ✓' : 'تمت إضافة الفيديو بنجاح وحفظه سحابياً ليظهر لجميع الطلاب فوراً ✓');
   };
 
 
@@ -1194,8 +1200,22 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onInspectGrade }) => {
                 className="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs shadow-md transition-all cursor-pointer flex items-center justify-center gap-1.5"
               >
                 <PlusCircle className="w-4 h-4" />
-                <span>إضافة الفيديو 🎥</span>
+                <span>{editingVideoId ? 'حفظ تعديل الفيديو ✓' : 'إضافة الفيديو 🎥'}</span>
               </button>
+              {editingVideoId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingVideoId(null);
+                    setNewVidTitle('');
+                    setNewVidUrl('');
+                    setNewVidIsVip(false);
+                  }}
+                  className="w-full mt-2 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs"
+                >
+                  إلغاء التعديل
+                </button>
+              )}
             </div>
 
             <div className="sm:col-span-5 flex items-center gap-2 p-3 rounded-2xl bg-amber-50 border border-amber-300">
@@ -1262,6 +1282,23 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onInspectGrade }) => {
                       </span>
 
 
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingVideoId(vd.id);
+                          setNewVidGrade(vd.gradeId);
+                          setNewVidSubjectId(vd.subjectId);
+                          setNewVidTitle(vd.title);
+                          setNewVidUrl(vd.youtubeUrl);
+                          setNewVidChapter(vd.chapter || 'الفصل الأول');
+                          setNewVidIsVip(!!vd.isVipOnly);
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                        className="p-1.5 rounded-lg text-blue-600 hover:text-blue-800 hover:bg-blue-50 cursor-pointer transition-colors"
+                        title="تعديل الفيديو"
+                      >
+                        <Edit3 className="w-4 h-4" />
+                      </button>
                       <button
                         type="button"
                         onClick={() => handleDeleteVideo(vd.id)}

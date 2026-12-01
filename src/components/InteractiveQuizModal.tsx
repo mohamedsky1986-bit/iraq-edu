@@ -34,6 +34,7 @@ interface InteractiveQuizModalProps {
   subject: Subject;
   questions: Question[];
   gradeId: GradeId;
+  examInfo?: { id: string; title: string; durationMinutes?: number };
   onViewCertificate: (certData: {
     studentName: string;
     gradeName: string;
@@ -53,32 +54,39 @@ export const InteractiveQuizModal: React.FC<InteractiveQuizModalProps> = ({
   subject,
   questions,
   gradeId,
+  examInfo,
   onViewCertificate,
 }) => {
   const { currentStudent, recordQuizAttempt } = useEdu();
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedOptions, setSelectedOptions] = useState<Record<string, number>>({});
+  const [textAnswers, setTextAnswers] = useState<Record<string, string>>({});
   const [isAnswerSubmitted, setIsAnswerSubmitted] = useState(false);
   const [isQuizCompleted, setIsQuizCompleted] = useState(false);
   const [evaluation, setEvaluation] = useState<QuizEvaluationResult | null>(null);
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [remainingSeconds, setRemainingSeconds] = useState(0);
+  const [timerStarted, setTimerStarted] = useState(false);
 
   // Filter available questions (ensure at least questions with options)
   const quizQuestions = questions.filter(
-    (q) => q.options && q.options.length >= 2
+    (q) => (q.options && q.options.length >= 2) || ['fill_blank','definition','reasoning','short_answer'].includes(q.questionType || '')
   );
 
   useEffect(() => {
     if (isOpen) {
       setCurrentIndex(0);
       setSelectedOptions({});
+      setTextAnswers({});
       setIsAnswerSubmitted(false);
       setIsQuizCompleted(false);
       setEvaluation(null);
       setIsSpeaking(false);
+      setRemainingSeconds((examInfo?.durationMinutes || 0) * 60);
+      setTimerStarted(Boolean(examInfo?.durationMinutes));
     }
-  }, [isOpen]);
+  }, [isOpen, examInfo?.id]);
 
   if (!isOpen) return null;
 
@@ -94,10 +102,19 @@ export const InteractiveQuizModal: React.FC<InteractiveQuizModalProps> = ({
   };
 
   const handleConfirmAnswer = () => {
-    if (selectedOptions[currentQ.id] === undefined) return;
+    const isTextQuestion = !currentQ.options || currentQ.options.length < 2;
+    if (isTextQuestion) {
+      const typed = (textAnswers[currentQ.id] || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+      if (!typed) return;
+      const expected = String(currentQ.correctAnswerValue || currentQ.answerText || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+      const accepted = typed === expected;
+      setSelectedOptions(prev => ({ ...prev, [currentQ.id]: accepted ? currentQ.correctAnswerIndex : -999 }));
+    } else if (selectedOptions[currentQ.id] === undefined) return;
 
     setIsAnswerSubmitted(true);
-    const isCorrect = selectedOptions[currentQ.id] === currentQ.correctAnswerIndex;
+    const isCorrect = isTextQuestion
+      ? (textAnswers[currentQ.id] || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase() === String(currentQ.correctAnswerValue || currentQ.answerText || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase()
+      : selectedOptions[currentQ.id] === currentQ.correctAnswerIndex;
 
     if (isCorrect) {
       playCorrectSound();
@@ -120,7 +137,7 @@ export const InteractiveQuizModal: React.FC<InteractiveQuizModalProps> = ({
   };
 
   const finishQuiz = () => {
-    const evalResult = calculateQuizEvaluation(selectedOptions, quizQuestions);
+    const evalResult = calculateQuizEvaluation(selectedOptions, quizQuestions, textAnswers);
     setEvaluation(evalResult);
     setIsQuizCompleted(true);
 
@@ -150,9 +167,37 @@ export const InteractiveQuizModal: React.FC<InteractiveQuizModalProps> = ({
         percentage: evalResult.percentage,
         passed: evalResult.passed,
         stars: evalResult.stars,
+        examId: examInfo?.id,
+        examTitle: examInfo?.title,
+        questionResults: quizQuestions.map((q) => {
+          const selectedIndex = selectedOptions[q.id];
+          return {
+            questionId: q.id,
+            questionText: q.questionText,
+            chapter: q.chapter || '',
+            lessonName: q.lessonName || '',
+            selectedAnswer: q.options?.length ? (selectedIndex === undefined ? 'لم يجب' : (q.options?.[selectedIndex] || '')) : (textAnswers[q.id] || 'لم يجب'),
+            correctAnswer: q.options?.[q.correctAnswerIndex] || q.answerText || '',
+            isCorrect: selectedIndex === q.correctAnswerIndex,
+          };
+        }),
       });
     }
   };
+
+  useEffect(() => {
+    if (!isOpen || !examInfo?.durationMinutes || !timerStarted || isQuizCompleted) return;
+    const timer = window.setInterval(() => {
+      setRemainingSeconds(prev => Math.max(0, prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [isOpen, examInfo?.id, examInfo?.durationMinutes, isQuizCompleted, timerStarted]);
+
+  useEffect(() => {
+    if (isOpen && timerStarted && examInfo?.durationMinutes && remainingSeconds === 0 && !isQuizCompleted) {
+      finishQuiz();
+    }
+  }, [remainingSeconds, isOpen, examInfo?.durationMinutes, isQuizCompleted, timerStarted]);
 
   const handleReadQuestionAudio = () => {
     if (isSpeaking) {
@@ -178,6 +223,7 @@ export const InteractiveQuizModal: React.FC<InteractiveQuizModalProps> = ({
     playClickSound();
     setCurrentIndex(0);
     setSelectedOptions({});
+    setTextAnswers({});
     setIsAnswerSubmitted(false);
     setIsQuizCompleted(false);
     setEvaluation(null);
@@ -267,6 +313,12 @@ export const InteractiveQuizModal: React.FC<InteractiveQuizModalProps> = ({
               </div>
             </div>
 
+            {examInfo?.durationMinutes ? (
+              <div className={`text-center text-sm font-black rounded-xl px-3 py-2 ${remainingSeconds <= 60 ? 'bg-rose-100 text-rose-800' : 'bg-amber-50 text-amber-800'}`}>
+                الوقت المتبقي: {Math.floor(remainingSeconds / 60).toString().padStart(2,'0')}:{(remainingSeconds % 60).toString().padStart(2,'0')}
+              </div>
+            ) : null}
+
             {/* Question Card */}
             <div className="p-6 rounded-3xl bg-slate-50 border border-slate-200">
               <div className="flex items-start justify-between gap-3 mb-4">
@@ -304,9 +356,21 @@ export const InteractiveQuizModal: React.FC<InteractiveQuizModalProps> = ({
               </h3>
             </div>
 
-            {/* Multiple Choice Options */}
+            {/* خيارات متعددة أو إجابة كتابية */}
             <div className="space-y-2.5">
-              {currentQ.options.map((opt, idx) => {
+              {(!currentQ.options || currentQ.options.length < 2) ? (
+                <div className="space-y-2">
+                  <label className="block text-sm font-black text-slate-700">اكتب إجابتك هنا</label>
+                  <textarea
+                    value={textAnswers[currentQ.id] || ''}
+                    onChange={e => setTextAnswers(prev => ({ ...prev, [currentQ.id]: e.target.value }))}
+                    disabled={isAnswerSubmitted}
+                    rows={currentQ.questionType === 'fill_blank' ? 1 : 3}
+                    placeholder={currentQ.questionType === 'fill_blank' ? 'اكتب الكلمة الناقصة...' : 'اكتب الإجابة...'}
+                    className="w-full rounded-2xl border-2 border-slate-200 bg-white p-4 text-base font-bold outline-none focus:border-emerald-500 disabled:bg-slate-100"
+                  />
+                </div>
+              ) : currentQ.options.map((opt, idx) => {
                 const isSelected = selectedOptions[currentQ.id] === idx;
                 const isCorrect = idx === currentQ.correctAnswerIndex;
 
@@ -365,10 +429,10 @@ export const InteractiveQuizModal: React.FC<InteractiveQuizModalProps> = ({
               {!isAnswerSubmitted ? (
                 <button
                   type="button"
-                  disabled={selectedOptions[currentQ.id] === undefined}
+                  disabled={(!currentQ.options || currentQ.options.length < 2) ? !(textAnswers[currentQ.id] || '').trim() : selectedOptions[currentQ.id] === undefined}
                   onClick={handleConfirmAnswer}
                   className={`w-full py-4 rounded-2xl text-base font-extrabold shadow-md transition-all cursor-pointer ${
-                    selectedOptions[currentQ.id] !== undefined
+                    ((!currentQ.options || currentQ.options.length < 2) ? !!(textAnswers[currentQ.id] || '').trim() : selectedOptions[currentQ.id] !== undefined)
                       ? 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 text-white shadow-emerald-600/20'
                       : 'bg-slate-200 text-slate-400 cursor-not-allowed shadow-none'
                   }`}
@@ -394,7 +458,7 @@ export const InteractiveQuizModal: React.FC<InteractiveQuizModalProps> = ({
                       ) : (
                         <>
                           <XCircle className="w-4 h-4 text-amber-600" />
-                          <span>إجابة غير دقيقة. الجواب الصحيح هو: {currentQ.options[currentQ.correctAnswerIndex]}</span>
+                          <span>إجابة غير دقيقة. الجواب النموذجي هو: {currentQ.correctAnswerValue || currentQ.answerText || currentQ.options[currentQ.correctAnswerIndex]}</span>
                         </>
                       )}
                     </div>

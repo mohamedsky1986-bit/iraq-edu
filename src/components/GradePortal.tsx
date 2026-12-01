@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useEdu } from '../context/EduContext';
 import { db } from '../firebase';
 import { collection, onSnapshot } from 'firebase/firestore';
@@ -1181,6 +1181,53 @@ export const GradePortal: React.FC<GradePortalProps> = ({
   );
   const [activeTab, setActiveTab] = useState<'qa' | 'exams' | 'curriculum'>(guestGradeId && !currentStudent ? 'curriculum' : 'qa');
 
+  // حفظ خطوات التصفح حتى زر الرجوع في الموبايل يرجع خطوة داخل المنصة.
+  const skipNextHistoryPush = useRef(false);
+
+  useEffect(() => {
+    if (!guestGradeId || currentStudent || isAdmin) return;
+
+    if (skipNextHistoryPush.current) {
+      skipNextHistoryPush.current = false;
+      return;
+    }
+
+    const snapshot = {
+      activeGradeId,
+      selectedSubjectId,
+      activeTab,
+    };
+
+    window.history.pushState(
+      { gradePortal: true, snapshot },
+      ''
+    );
+  }, [guestGradeId, currentStudent, isAdmin, activeGradeId, selectedSubjectId, activeTab]);
+
+  useEffect(() => {
+    if (!guestGradeId || currentStudent || isAdmin) return;
+
+    const handlePortalBack = (event: PopStateEvent) => {
+      if (event.state?.gradePortal && event.state.snapshot) {
+        skipNextHistoryPush.current = true;
+        const previous = event.state.snapshot as {
+          activeGradeId: GradeId;
+          selectedSubjectId: string;
+          activeTab: 'qa' | 'exams' | 'curriculum';
+        };
+
+        setActiveGradeId(previous.activeGradeId);
+        setSelectedSubjectId(previous.selectedSubjectId);
+        setActiveTab(previous.activeTab);
+      } else if (event.state?.appRoute === 'guest') {
+        onGuestBack?.();
+      }
+    };
+
+    window.addEventListener('popstate', handlePortalBack);
+    return () => window.removeEventListener('popstate', handlePortalBack);
+  }, [guestGradeId, currentStudent, isAdmin, onGuestBack]);
+
 
   // شروحات وفيديوهات المناهج المتزامنة سحابياً عبر Firebase عبر كافة الهواتف والحواسيب
     // حالة عارض كتب ومناهج الـ PDF التفاعلي المدمج لتجاوز قيود تسجيل الدخول في جوجل
@@ -1491,9 +1538,9 @@ export const GradePortal: React.FC<GradePortalProps> = ({
 
 
   return (
-        <div className="space-y-6 sm:space-y-8 animate-in fade-in duration-300 w-full max-w-full overflow-hidden">
+        <div className="w-full max-w-none min-w-0 space-y-4 sm:space-y-7 animate-in fade-in duration-300 overflow-x-hidden px-2 sm:px-1">
       {guestGradeId && !currentStudent && !isAdmin && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-gradient-to-l from-emerald-50 via-white to-cyan-50 px-3 sm:px-5 py-3 shadow-sm" >
           <div>
             <p className="font-black text-emerald-900">وضع تصفح الزائر</p>
             <p className="text-xs font-medium text-emerald-800">يمكنك مشاهدة المواد والدروس والمحتوى التعليمي بدون إنشاء حساب</p>
@@ -1535,7 +1582,7 @@ export const GradePortal: React.FC<GradePortalProps> = ({
         </div>
       )}
       {/* Student Welcome Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-emerald-600 via-teal-700 to-cyan-800 text-white p-4 sm:p-8 shadow-xl shadow-teal-900/10 w-full">
+      <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-l from-emerald-700 via-teal-700 to-cyan-800 text-white p-3 sm:p-7 shadow-lg shadow-teal-900/15 w-full border border-emerald-500/30">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="flex items-start sm:items-center gap-4">
             <span className="text-4xl sm:text-5xl p-2.5 rounded-2xl bg-white/10 backdrop-blur-md shadow-inner">
@@ -1543,7 +1590,7 @@ export const GradePortal: React.FC<GradePortalProps> = ({
             </span>
             <div>
               <div className="flex flex-wrap items-center gap-2 mb-1">
-                <div className="flex items-center gap-1 bg-amber-400 text-amber-950 px-2 py-0.5 rounded-full shadow-xs">
+                <div className="flex items-center gap-2 bg-gradient-to-l from-amber-300 to-yellow-100 text-amber-950 px-3 py-2 rounded-xl shadow-md border border-amber-200">
                   <span className="text-[10px] font-bold">المرحلة:</span>
                   <select
                     value={activeGradeId}
@@ -1554,7 +1601,7 @@ export const GradePortal: React.FC<GradePortalProps> = ({
                       const firstSubj = ALL_IRAQI_OFFICIAL_SUBJECTS.find((s) => s.gradeId === ng);
                       if (firstSubj) setSelectedSubjectId(firstSubj.id);
                     }}
-                    className="bg-transparent font-black text-xs cursor-pointer outline-none border-none text-amber-950"
+                    className="bg-transparent font-black text-sm cursor-pointer outline-none border-none text-amber-950 max-w-[190px]" 
                   >
                     {GRADES_DATA.map((g) => (
                       <option key={g.id} value={g.id} className="text-slate-900 font-bold">
@@ -1590,7 +1637,11 @@ export const GradePortal: React.FC<GradePortalProps> = ({
                 <button
                   onClick={() => {
                     playClickSound();
-                    logout();
+                    if (guestGradeId && !currentStudent && onGuestBack) {
+                      onGuestBack();
+                    } else {
+                      logout();
+                    }
                   }}
                   className="px-3.5 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-white font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer backdrop-blur-xs shadow-xs"
                 >
@@ -1622,7 +1673,7 @@ export const GradePortal: React.FC<GradePortalProps> = ({
 
       {/* Subjects Grid */}
       <div className="space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
             <BookOpen className="w-5 h-5 text-emerald-600" />
             <span>المواد الدراسية المقررة لـ {gradeInfo?.name}:</span>
@@ -1633,7 +1684,7 @@ export const GradePortal: React.FC<GradePortalProps> = ({
         </div>
 
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3 w-full">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-3 w-full">
           {gradeSubjects.map((subj) => {
             const isSelected = selectedSubject?.id === subj.id;
             const subjectQuestionsCount = [...questions, ...DEFAULT_EXTRA_QUESTIONS]
@@ -1649,15 +1700,15 @@ export const GradePortal: React.FC<GradePortalProps> = ({
                   stopSpeaking();
                   setSelectedSubjectId(subj.id);
                 }}
-                className={`p-4 rounded-3xl border-2 text-right transition-all flex flex-col justify-between cursor-pointer ${
+                className={`min-w-0 min-h-[132px] p-3 sm:p-4 rounded-2xl sm:rounded-3xl border-2 text-right transition-all flex flex-col justify-between cursor-pointer ${
                   isSelected
-                    ? 'border-emerald-500 bg-emerald-50/80 shadow-md scale-102 ring-2 ring-emerald-200'
-                    : 'border-slate-200/90 bg-white hover:border-slate-300 hover:shadow-xs'
-                }`}
+                    ? 'border-emerald-500 bg-gradient-to-br from-emerald-50 to-cyan-50 shadow-md ring-2 ring-emerald-200'
+                    : 'border-slate-200 bg-gradient-to-br from-white to-slate-50 hover:border-emerald-300 hover:shadow-md'
+                }`} 
               >
                 <div>
                   <span className="text-3xl block mb-2">{subj.icon}</span>
-                  <h3 className="font-extrabold text-sm text-slate-900 line-clamp-1">
+                  <h3 className="font-extrabold text-sm leading-6 text-slate-900 whitespace-normal break-words">
                     {subj.name}
                   </h3>
                 </div>
@@ -1675,7 +1726,7 @@ export const GradePortal: React.FC<GradePortalProps> = ({
 
 
       {selectedSubject && (
-        <div className="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-8 shadow-xs space-y-6">
+        <div className="w-full min-w-0 bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-3 sm:p-7 shadow-sm space-y-4 sm:space-y-6">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pb-4 border-b border-slate-100 text-center sm:text-right">
             <div className="flex items-center gap-3">
               <span className="text-4xl p-2 rounded-2xl bg-slate-50 border border-slate-100 shadow-2xs">
